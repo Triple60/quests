@@ -6,7 +6,6 @@ import { Doc, DocQuest, emptyDoc, merge } from './merge';
 /** What we remember between syncs. */
 export type Meta = {
   version: 1;
-  memberId: string;
   boardId: string;
   boardUrl: string;
   lists: Record<QuestKind, string>;
@@ -22,8 +21,11 @@ export type Meta = {
   writtenAt?: number;
 };
 
-/** The board was closed, deleted, or belongs to another account. */
+/** The board was closed, deleted, or is outside what this login may open. */
 export class BoardLost extends Error {}
+
+/** There is no board yet, and Trello won't let us make one. */
+export class BoardNeeded extends Error {}
 
 type CheckItem = { id: string; name: string; state: 'complete' | 'incomplete'; pos: number };
 type Checklist = { id: string; pos: number; checkItems: CheckItem[] };
@@ -62,30 +64,45 @@ const madeAt = (id: string) => new Date(parseInt(id.slice(0, 8), 16) * 1000).toI
 const named = (list: Named[], name: string) =>
   list.find((x) => !x.closed && x.name.trim().toLowerCase() === name.toLowerCase());
 
+/** A workspace called Quests if there is one. Seeing workspaces needs a permission we don't ask for, so often unknown. */
+async function findWorkspace(api: Api) {
+  try {
+    const spaces = await api.get<(Named & { displayName: string })[]>('/members/me/organizations', {
+      fields: 'name,displayName',
+    });
+    return (spaces.find((s) => s.displayName.trim().toLowerCase() === 'quests') ?? spaces[0])?.id;
+  } catch (error) {
+    if (error instanceof Refused) return undefined;
+    throw error;
+  }
+}
+
 /** Finds the quest board, or makes one. */
-export async function setUp(api: Api, memberId: string): Promise<Meta> {
+export async function setUp(api: Api): Promise<Meta> {
   const boards = await api.get<(Named & { desc: string; url: string })[]>('/members/me/boards', {
     fields: 'name,closed,desc,url',
     filter: 'open',
   });
   let board: { id: string; url: string } | undefined = boards.find((b) => b.desc?.startsWith(ABOUT));
   if (!board) {
-    const spaces = await api.get<(Named & { displayName: string })[]>('/members/me/organizations', {
-      fields: 'name,displayName',
-    });
-    const space = spaces.find((s) => s.displayName.trim().toLowerCase() === 'quests') ?? spaces[0];
-    board = await api.post<{ id: string; url: string }>('/boards/', {
-      name: 'Quests',
-      desc: ABOUT,
-      idOrganization: space?.id,
-      defaultLists: false,
-      defaultLabels: false,
-      prefs_permissionLevel: 'private',
-    });
+    try {
+      board = await api.post<{ id: string; url: string }>('/boards/', {
+        name: 'Quests',
+        desc: ABOUT,
+        idOrganization: await findWorkspace(api),
+        defaultLists: false,
+        defaultLabels: false,
+        prefs_permissionLevel: 'private',
+      });
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error;
+      // The user may have been asked to make it themselves.
+      board = named(boards, 'Quests') as { id: string; url: string } | undefined;
+      if (!board) throw new BoardNeeded(error.message);
+    }
   }
   return {
     version: 1,
-    memberId,
     boardId: board.id,
     boardUrl: board.url,
     lists: { main: '', side: '' },

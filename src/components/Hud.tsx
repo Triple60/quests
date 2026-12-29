@@ -17,7 +17,7 @@ export function Notices() {
   const attention =
     outcome === 'signedOut'
       ? 'Trello has signed Quests out, so changes aren’t syncing.'
-      : outcome === 'lost'
+      : outcome === 'lost' || outcome === 'boardless'
         ? 'Quests can’t open its Trello board, so changes aren’t syncing.'
         : outcome === 'refused'
           ? 'Trello turned down some changes.'

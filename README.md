@@ -36,7 +36,9 @@ Quests are saved on the device, and on a private Trello board once connected in 
 - `src/trello/sync.ts` – reads the board and writes back differences
 - `src/trello/merge.ts` – combines changes from both sides
 
-The app needs a Trello API key when it is built. GitHub Actions takes it from the repository secret `TRELLO_API_KEY`.
-To run locally, copy `.env.example` to `.env` and add the key. Its Trello settings must allow the site's address.
+Logging in uses OAuth 2.0 as a public client. The client ID in `src/trello/config.ts` isn't a secret.
+Trello only returns to callback URLs registered under OAuth 2.0 at https://trello.com/apps/admin.
+
+The repository secret `TRELLO_API_KEY` only keeps older logins going until they are replaced.
 
 Never commit credentials. `.env` files are ignored by git.

@@ -35,7 +35,7 @@ export function TrelloSettings() {
           {status === 'signedOut'
             ? 'Trello has signed Quests out. Connect again to carry on syncing. Nothing here has been lost.'
             : wasDeclined()
-              ? 'Trello wasn’t connected. Try again, and choose Allow on Trello’s page.'
+              ? 'Trello wasn’t connected. Try again, and accept on Trello’s page.'
               : 'Keep your quests on a private Trello board, so they’re backed up and shared between your devices. Sample quests you haven’t edited will be removed.'}
         </Text>
         <Button
@@ -55,7 +55,9 @@ export function TrelloSettings() {
     synced,
     offline: `Can’t reach Trello. Your changes are saved here and will upload when it’s back. ${synced}`,
     signedOut: '',
-    lost: 'The quest board can’t be opened. It may have been closed or deleted. Reopen it in Trello, or start a new board with the quests you have here.',
+    lost: 'The quest board can’t be opened. It may have been closed or deleted, or it’s in a different workspace from the one you allowed. Fix that and try again, or start a new board with the quests you have here.',
+    boardless:
+      'Trello didn’t let Quests create a board. Make one called Quests in the workspace you allowed, then try again.',
     refused: 'Trello turned down some changes. They’re safe here, and Quests will keep trying.',
     failed: `Something went wrong while syncing. Your quests are safe here, and Quests will try again. ${synced}`,
   }[status];
@@ -71,9 +73,22 @@ export function TrelloSettings() {
         ) : (
           trello.boardUrl && <Button label="Open the board" onPress={() => Linking.openURL(trello.boardUrl!)} />
         )}
-        <Button label={status === 'lost' ? 'Try again' : 'Sync now'} onPress={trello.syncNow} />
+        <Button
+          label={status === 'lost' || status === 'boardless' ? 'Try again' : 'Sync now'}
+          onPress={trello.syncNow}
+        />
         <Button label="Disconnect" tone="danger" onPress={trello.disconnect} />
       </View>
+      {trello.legacy && (
+        <View style={styles.switch}>
+          <Text style={styles.body}>
+            {wasDeclined() ? 'The switch didn’t go through, so nothing has changed. ' : ''}
+            This connection uses Trello’s older login, which can open all your boards. The newer one is limited to one
+            workspace. Your quests and board stay the same.
+          </Text>
+          <Button label="Switch to the newer login" tone="solid" onPress={trello.connect} style={styles.start} />
+        </View>
+      )}
       <Text style={styles.quiet}>Disconnecting stops syncing. Your quests stay here and on the board.</Text>
     </View>
   );
@@ -83,6 +98,7 @@ const styles = StyleSheet.create({
   stack: { gap: 18, maxWidth: 560 },
   body: { fontFamily: font.body, fontSize: 18, lineHeight: 26, color: color.text },
   quiet: { fontFamily: font.body, fontSize: 17, lineHeight: 24, color: color.muted },
+  switch: { gap: 14, paddingVertical: 18, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
   start: { alignSelf: 'flex-start' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
 });

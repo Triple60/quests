@@ -16,12 +16,31 @@ export class Refused extends Error {
 
 type Params = Record<string, string | number | boolean | undefined>;
 
+export type Credentials = { headers?: Record<string, string>; query?: Record<string, string> };
+
 /** Stays under Trello's limit of 100 requests in 10 seconds. */
 const GAP = 120;
 
+/** One request with a time limit. Anything that stops an answer arriving is `Unreachable`. */
+export async function send(url: string, options: RequestInit) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 25_000);
+  try {
+    const response = await fetch(url, { ...options, signal: abort.signal });
+    const text = await response.text();
+    if (response.status === 429 || response.status >= 500) throw new Unreachable(text);
+    return { ok: response.ok, status: response.status, text };
+  } catch (error) {
+    throw error instanceof Unreachable ? error : new Unreachable('No connection to Trello');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export type Api = ReturnType<typeof createApi>;
 
-export function createApi(key: string, token: string) {
+/** `credentials(true)` is asked for when Trello rejects the current ones. It throws `SignedOut` if there are none. */
+export function createApi(credentials: (rejected: boolean) => Promise<Credentials>) {
   let next = 0;
 
   async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, params: Params = {}): Promise<T> {
@@ -29,36 +48,29 @@ export function createApi(key: string, token: string) {
     next = Math.max(next, Date.now()) + GAP;
     if (wait > 0) await new Promise((done) => setTimeout(done, wait));
 
-    const query = new URLSearchParams({ key, token });
-    const body = method === 'GET' ? query : new URLSearchParams();
-    for (const [name, value] of Object.entries(params)) if (value !== undefined) body.set(name, String(value));
+    const values = new URLSearchParams();
+    for (const [name, value] of Object.entries(params)) if (value !== undefined) values.set(name, String(value));
 
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), 25_000);
-    let response: Response;
-    let text: string;
-    try {
-      response = await fetch(`https://api.trello.com/1${path}?${query}`, {
+    const attempt = async (rejected: boolean) => {
+      const { headers, query } = await credentials(rejected);
+      const address = new URLSearchParams(query);
+      if (method === 'GET') values.forEach((value, name) => address.set(name, value));
+      return send(`https://api.trello.com/1${path}?${address}`, {
         method,
-        body: method === 'GET' ? undefined : body,
-        signal: abort.signal,
+        headers,
+        body: method === 'GET' ? undefined : values,
       });
-      text = await response.text();
+    };
+
+    let answer = await attempt(false);
+    // Nothing was done, so asking again is safe.
+    if (answer.status === 401) answer = await attempt(true);
+    if (!answer.ok) throw new Refused(answer.status, answer.text);
+    try {
+      return JSON.parse(answer.text) as T;
     } catch {
-      throw new Unreachable('No connection to Trello');
-    } finally {
-      clearTimeout(timer);
+      throw new Unreachable('Unexpected answer from Trello');
     }
-    if (response.ok) {
-      try {
-        return JSON.parse(text) as T;
-      } catch {
-        throw new Unreachable('Unexpected answer from Trello');
-      }
-    }
-    if (response.status === 401 && /invalid (app )?(token|key)|expired|revoked/i.test(text)) throw new SignedOut(text);
-    if (response.status === 429 || response.status >= 500) throw new Unreachable(text);
-    throw new Refused(response.status, text);
   }
 
   return {
