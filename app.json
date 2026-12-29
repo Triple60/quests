@@ -26,6 +26,9 @@
           "backgroundColor": "#12363D"
         }
       ]
-    ]
+    ],
+    "experiments": {
+      "baseUrl": "/quests"
+    }
   }
 }

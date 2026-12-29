@@ -1,40 +1,37 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ComponentRef, useEffect, useRef } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useQuests } from '@/quests/store';
 import { Quest } from '@/quests/types';
 import { color, font } from '@/theme';
 
-import { Glyph } from './Icons';
-import { Button, Field } from './ui';
+import { Field } from './ui';
 
-/** Free-form musings. Saves as you type. */
+/** Free-form musings. Always editable, saved as you type. */
 export function Notes({ quest }: { quest: Quest }) {
-  const { dispatch } = useQuests();
-  const [open, setOpen] = useState(false);
+  const { dispatch, editing, edit, stopEditing } = useQuests();
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const active = editing?.at === 'notes';
 
-  if (!quest.notes && !open) {
-    return (
-      <Button
-        label="Add notes"
-        tone="plain"
-        icon={<Glyph name="plus" size={18} color={color.lantern} />}
-        onPress={() => setOpen(true)}
-        style={{ alignSelf: 'flex-start', marginTop: -20 }}
-      />
-    );
-  }
+  useEffect(() => {
+    if (active) input.current?.focus();
+  }, [active]);
+
   return (
     <View>
       <Text role="heading" aria-level={3} style={styles.heading}>
         Notes
       </Text>
       <Field
+        ref={input}
         multiline
-        autoFocus={open}
         value={quest.notes}
         onChangeText={(notes) => dispatch({ type: 'notes', id: quest.id, notes })}
-        onBlur={() => setOpen(false)}
+        onFocus={() => edit({ at: 'notes' })}
+        onBlur={() => stopEditing('notes')}
+        onKeyPress={(e) => {
+          if (e.nativeEvent.key === 'Escape') input.current?.blur();
+        }}
         placeholder="Anything worth remembering"
         aria-label="Notes"
         style={styles.field}
@@ -45,5 +42,5 @@ export function Notes({ quest }: { quest: Quest }) {
 
 const styles = StyleSheet.create({
   heading: { fontFamily: font.title, fontSize: 24, color: color.text, marginBottom: 8 },
-  field: { minHeight: 110, lineHeight: 25, textAlignVertical: 'top' },
+  field: { minHeight: 96, lineHeight: 25, textAlignVertical: 'top' },
 });

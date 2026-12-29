@@ -1,5 +1,5 @@
 import { ComponentProps, ReactNode, useState } from 'react';
-import { Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
 
 import { color, font, growWithText, noOutline } from '@/theme';
 
@@ -30,12 +30,20 @@ export function Button({ label, onPress, icon, tone = 'quiet', style }: ButtonPr
   );
 }
 
-export function IconButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+/** On web, stops a click from taking focus, so an open text field stays open. */
+const holdFocus = (
+  Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
+) as object;
+
+type IconButtonProps = { label: string; onPress: () => void; children: ReactNode; keepFocus?: boolean };
+
+export function IconButton({ label, onPress, children, keepFocus }: IconButtonProps) {
   return (
     <Pressable
       role="button"
       aria-label={label}
       onPress={onPress}
+      {...(keepFocus && holdFocus)}
       style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
       {children}
     </Pressable>

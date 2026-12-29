@@ -1,24 +1,17 @@
 import Svg, { Path } from 'react-native-svg';
 
-import { Tab } from '@/quests/types';
+import { QuestKind } from '@/quests/types';
 
 type IconProps = { size?: number; color: string };
 
 const line = { fill: 'none', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-/** Main: a peak. Side: a fork in the path. Completed: a stacked cairn. */
-export function TabIcon({ tab, size = 22, color }: IconProps & { tab: Tab }) {
+/** Main: a peak. Side: a fork in the path. */
+export function TabIcon({ tab, size = 22, color }: IconProps & { tab: QuestKind }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {tab === 'main' && <Path {...line} stroke={color} d="M2.5 19.5L10 5l4 7.5 2-3 5.5 10zM7.6 9.8l2.2 1.7 2-1.9" />}
       {tab === 'side' && <Path {...line} stroke={color} d="M12 21v-6.5M12 14.5C12 9 6 10.500 6 4.500M12 14.500C12 9 18 10.500 18 4.500M3.500 7L6 4.200 8.500 7M15.500 7L18 4.200 20.500 7" />}
-      {tab === 'completed' && (
-        <Path
-          {...line}
-          stroke={color}
-          d="M4 20.500c-1.500-2.500 0-5 3-5h10c3 0 4.500 2.500 3 5zM7 15.500c-1.300-2.400 0-4.500 2.300-4.500h5.400c2.300 0 3.600 2.100 2.300 4.500M9.500 11c-1.500-2.500-.5-5.500 2.500-5.500s4 3 2.500 5.500"
-        />
-      )}
     </Svg>
   );
 }
@@ -37,6 +30,7 @@ const glyphs = {
   up: 'M6 14.500l6-6 6 6',
   close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
+  pencil: 'M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19zM14 6.500l3.500 3.500',
   check: 'M5 12.500l4.500 4.500L19 7',
 };
 

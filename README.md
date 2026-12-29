@@ -17,10 +17,18 @@ npm start        # shows a QR code for the Expo Go app on iPhone
 
 ## Where things are
 
-- `src/app` – screens: the log, a quest (phone), and the editor
+- `src/app` – screens: the log, and a single quest on phones
 - `src/components` – the pieces those screens are made of
 - `src/quests` – quest data, actions, and `storage.ts`, the only file that knows where quests are saved
 - `src/theme.ts` – colors and fonts
+
+## Publishing
+
+Every push to `main` builds the website and publishes it to GitHub Pages (`.github/workflows/pages.yml`).
+This needs Settings > Pages > Source set to **GitHub Actions** once.
+`experiments.baseUrl` in `app.json` must match the repository name.
+
+## Data
 
 Quests are saved on the device for now. Trello sync comes later.
 

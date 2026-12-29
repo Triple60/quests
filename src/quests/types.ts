@@ -4,27 +4,26 @@ export type Objective = { id: string; text: string; done: boolean };
 
 /**
  * Shaped to map onto Trello later:
- * quest -> card, kind/completed -> list, region -> label,
- * story + notes -> description, objectives -> checklist.
+ * quest -> card, kind -> list, notes -> description, objectives -> checklist.
  */
 export type Quest = {
   id: string;
   title: string;
   kind: QuestKind;
-  region: string;
-  story: string;
   notes: string;
   objectives: Objective[];
   completedAt: string | null;
   createdAt: string;
+  /** Example content that has not been changed by the user. */
   sample?: boolean;
 };
 
-export type QuestState = { version: 1; quests: Quest[]; trackedId: string | null };
-
-export type QuestDraft = Pick<Quest, 'title' | 'kind' | 'region' | 'story' | 'objectives'>;
-
-export type Tab = QuestKind | 'completed';
+export type QuestState = {
+  version: 1;
+  quests: Quest[];
+  trackedId: string | null;
+  hideCompleted?: boolean;
+};
 
 let counter = 0;
 export const newId = () =>
@@ -32,5 +31,4 @@ export const newId = () =>
 
 export const nextObjective = (quest: Quest) => quest.objectives.find((o) => !o.done);
 
-export const inTab = (quest: Quest, tab: Tab) =>
-  tab === 'completed' ? quest.completedAt !== null : quest.completedAt === null && quest.kind === tab;
+export const otherKind = (kind: QuestKind): QuestKind => (kind === 'main' ? 'side' : 'main');

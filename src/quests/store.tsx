@@ -1,26 +1,44 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { Action, reducer } from './reducer';
 import { sampleState } from './sample';
 import { load, parseState, save, STORAGE_KEY } from './storage';
-import { inTab, newId, Quest, QuestDraft, QuestState, Tab } from './types';
+import { newId, Objective, otherKind, Quest, QuestKind, QuestState } from './types';
 
 type Notice = { message: string; undo: Action } | null;
+
+/** The one thing being typed in or confirmed, if any. */
+export type Editing =
+  | { at: 'newQuest' | 'title' | 'newObjective' | 'notes' | 'abandon' }
+  | { at: 'objective'; id: string }
+  | null;
 
 type Store = QuestState & {
   ready: boolean;
   saveFailed: boolean;
-  tab: Tab;
-  setTab: (tab: Tab) => void;
-  /** Quests in the open tab, tracked quest first. */
-  visible: Quest[];
-  selected: Quest | undefined;
-  select: (id: string) => void;
   dispatch: (action: Action) => void;
-  add: (draft: QuestDraft) => string;
+
+  tab: QuestKind;
+  setTab: (tab: QuestKind) => void;
+  /** Quests in the open tab: tracked first, then open, then completed. */
+  visible: Quest[];
+  completedCount: number;
+  selected: Quest | undefined;
+  select: (quest: Quest) => void;
+
+  editing: Editing;
+  edit: (editing: Editing) => void;
+  /** Stops editing, unless something else is already being edited. */
+  stopEditing: (at: NonNullable<Editing>['at'], id?: string) => void;
+
+  add: (title: string) => Quest;
   complete: (quest: Quest) => void;
-  remove: (quest: Quest) => void;
+  reopen: (quest: Quest) => void;
+  move: (quest: Quest) => void;
+  abandon: (quest: Quest) => void;
+  removeObjective: (quest: Quest, objective: Objective) => void;
+
   notice: Notice;
   undo: () => void;
   dismissNotice: () => void;
@@ -32,8 +50,9 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, sampleState);
   const [ready, setReady] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [tab, setTab] = useState<Tab>('main');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<QuestKind>('main');
+  const [selectedIds, setSelectedIds] = useState<Partial<Record<QuestKind, string>>>({});
+  const [editing, setEditing] = useState<Editing>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const lastSaved = useRef<QuestState | null>(null);
 
@@ -77,50 +96,71 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const visible = useMemo(() => {
-    const list = state.quests.filter((q) => inTab(q, tab));
-    if (tab === 'completed') return list.sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
-    return list.sort((a, b) => Number(b.id === state.trackedId) - Number(a.id === state.trackedId));
-  }, [state, tab]);
+  const selectedId = selectedIds[tab];
+  const { visible, completedCount } = useMemo(() => {
+    const inTab = state.quests.filter((q) => q.kind === tab);
+    const tracked = (q: Quest) => Number(q.id === state.trackedId);
+    const open = inTab.filter((q) => !q.completedAt).sort((a, b) => tracked(b) - tracked(a));
+    const completed = inTab
+      .filter((q) => q.completedAt)
+      .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
+    // The open quest stays put when it is completed, even while others are hidden.
+    const shown = state.hideCompleted ? completed.filter((q) => q.id === selectedId) : completed;
+    return { visible: [...open, ...shown], completedCount: completed.length };
+  }, [state, tab, selectedId]);
 
   const selected = visible.find((q) => q.id === selectedId) ?? visible[0];
-
-  const select = useCallback(
-    (id: string) => {
-      const quest = state.quests.find((q) => q.id === id);
-      if (quest) setTab(quest.completedAt ? 'completed' : quest.kind);
-      setSelectedId(id);
-    },
-    [state.quests],
-  );
+  const remember = (kind: QuestKind, id: string) => setSelectedIds((all) => ({ ...all, [kind]: id }));
 
   const value: Store = {
     ...state,
     ready,
     saveFailed,
-    tab,
-    setTab,
-    visible,
-    selected,
-    select,
     dispatch,
-    add: (draft) => {
+    tab,
+    setTab: (next) => {
+      setTab(next);
+      setEditing(null);
+    },
+    visible,
+    completedCount,
+    selected,
+    select: (quest) => {
+      setTab(quest.kind);
+      remember(quest.kind, quest.id);
+      setEditing(null);
+    },
+    editing,
+    edit: setEditing,
+    stopEditing: (at, id) =>
+      setEditing((now) => (now?.at === at && (now.at !== 'objective' || now.id === id) ? null : now)),
+    add: (title) => {
       const id = newId();
-      dispatch({ type: 'add', id, draft });
-      setTab(draft.kind);
-      setSelectedId(id);
-      return id;
+      dispatch({ type: 'add', id, kind: tab, title });
+      remember(tab, id);
+      return { id, title, kind: tab, notes: '', objectives: [], completedAt: null, createdAt: '' };
     },
     complete: (quest) => {
+      remember(quest.kind, quest.id);
       setNotice({
         message: `Quest complete: ${quest.title}`,
         undo: { type: 'reopen', id: quest.id, track: state.trackedId === quest.id },
       });
       dispatch({ type: 'complete', id: quest.id });
     },
-    remove: (quest) => {
+    reopen: (quest) => {
+      remember(quest.kind, quest.id);
+      dispatch({ type: 'reopen', id: quest.id });
+    },
+    move: (quest) => {
+      const kind = otherKind(quest.kind);
+      dispatch({ type: 'move', id: quest.id });
+      remember(kind, quest.id);
+      setTab(kind);
+    },
+    abandon: (quest) => {
       setNotice({
-        message: `Deleted: ${quest.title}`,
+        message: `Quest abandoned: ${quest.title}`,
         undo: {
           type: 'restore',
           quest,
@@ -128,7 +168,16 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
           track: state.trackedId === quest.id,
         },
       });
-      dispatch({ type: 'remove', id: quest.id });
+      setEditing(null);
+      dispatch({ type: 'abandon', id: quest.id });
+    },
+    removeObjective: (quest, objective) => {
+      setNotice({
+        message: `Objective removed: ${objective.text}`,
+        undo: { type: 'restoreObjective', id: quest.id, objective, index: quest.objectives.indexOf(objective) },
+      });
+      setEditing(null);
+      dispatch({ type: 'removeObjective', id: quest.id, objectiveId: objective.id });
     },
     notice,
     undo: () => {

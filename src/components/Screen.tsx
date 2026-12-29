@@ -6,7 +6,9 @@ import { color } from '@/theme';
 
 import { Landscape } from './Landscape';
 
-export function Screen({ children, wide, maxWidth = 1240 }: { children: ReactNode; wide?: boolean; maxWidth?: number }) {
+type Props = { children: ReactNode; wide?: boolean; /** Runs edge to edge along the bottom. */ footer?: ReactNode };
+
+export function Screen({ children, wide, footer }: Props) {
   const insets = useSafeAreaInsets();
   const edge = wide ? 28 : 12;
   return (
@@ -16,21 +18,21 @@ export function Screen({ children, wide, maxWidth = 1240 }: { children: ReactNod
         style={[
           styles.body,
           {
-            maxWidth,
             gap: wide ? 16 : 10,
             paddingTop: insets.top + (wide ? 22 : 8),
-            paddingBottom: Math.max(insets.bottom, edge),
+            paddingBottom: Math.max(footer ? 0 : insets.bottom, footer ? 14 : edge),
             paddingLeft: insets.left + edge,
             paddingRight: insets.right + edge,
           },
         ]}>
         {children}
       </View>
+      {footer}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.ground },
-  body: { flex: 1, width: '100%', alignSelf: 'center' },
+  body: { flex: 1, width: '100%', maxWidth: 1240, alignSelf: 'center' },
 });

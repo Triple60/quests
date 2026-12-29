@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { QuestState } from './types';
+import { Quest, QuestState } from './types';
 
 /**
  * The only place that knows where quests are kept.
@@ -8,10 +8,17 @@ import { QuestState } from './types';
  */
 export const STORAGE_KEY = 'quests/v1';
 
+/** The first version had separate region and story fields. Fold them into the notes. */
+function upgrade({ region, story, ...quest }: Quest & { region?: string; story?: string }): Quest {
+  const kept = [quest.sample ? '' : region, story, quest.notes].filter(Boolean);
+  return { ...quest, notes: kept.join('\n\n') };
+}
+
 export function parseState(raw: string): QuestState | null {
   try {
     const data = JSON.parse(raw);
-    return data?.version === 1 && Array.isArray(data.quests) ? (data as QuestState) : null;
+    if (data?.version !== 1 || !Array.isArray(data.quests)) return null;
+    return { ...data, quests: data.quests.map(upgrade) };
   } catch {
     return null;
   }

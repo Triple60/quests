@@ -18,6 +18,7 @@ export default function QuestScreen() {
   const wide = useWindowDimensions().width >= WIDE;
   const quest = quests.find((q) => q.id === id);
 
+  // Also where you land after abandoning a quest.
   if (wide || !quest) return <Redirect href="/" />;
 
   return (
@@ -26,14 +27,14 @@ export default function QuestScreen() {
         <IconButton label="Back to quests" onPress={back}>
           <Glyph name="back" size={26} color={color.text} />
         </IconButton>
-        <Text style={styles.kind}>{quest.completedAt ? 'Completed' : quest.kind === 'main' ? 'Main quest' : 'Side quest'}</Text>
+        <Text style={styles.kind}>{quest.kind === 'main' ? 'Main quest' : 'Side quest'}</Text>
       </View>
       <Panel style={styles.panel}>
-        <QuestDetail key={quest.id} quest={quest} compact onComplete={back} />
+        <QuestDetail key={quest.id} quest={quest} compact />
       </Panel>
       <Hud
         onOpen={(q) => {
-          select(q.id);
+          select(q);
           router.setParams({ id: q.id });
         }}
       />

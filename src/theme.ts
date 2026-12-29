@@ -3,11 +3,14 @@ import { Platform, TextStyle } from 'react-native';
 export const color = {
   ground: '#12363D',
   panel: 'rgba(13, 40, 46, 0.93)',
+  panelDeep: '#0A2329',
   panelSolid: '#143A41',
   field: 'rgba(5, 24, 28, 0.45)',
   line: 'rgba(222, 235, 226, 0.20)',
   text: '#F1F5EC',
   muted: '#B4CBC4',
+  /** Completed quests. */
+  faded: '#809C96',
   ink: '#10313A',
   inkMuted: '#41626A',
   lantern: '#F6C667',

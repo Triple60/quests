@@ -1,20 +1,21 @@
-import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useQuests } from '@/quests/store';
 import { nextObjective, Quest } from '@/quests/types';
 import { color, font } from '@/theme';
 
-import { Lantern } from './Icons';
+import { Glyph, Lantern, TabIcon } from './Icons';
+import { InlineEdit } from './InlineEdit';
 import { Notes } from './Notes';
 import { Trail } from './Trail';
-import { Button } from './ui';
+import { Button, IconButton } from './ui';
 
-export function QuestDetail({ quest, compact, onComplete }: { quest: Quest; compact?: boolean; onComplete?: () => void }) {
-  const { trackedId, dispatch, complete, select } = useQuests();
+export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolean }) {
+  const { trackedId, dispatch, complete, reopen, move, abandon, editing, edit, stopEditing } = useQuests();
   const tracked = trackedId === quest.id;
   const open = quest.completedAt === null;
   const finished = quest.objectives.length > 0 && !nextObjective(quest);
+  const titleSize = compact ? styles.titleCompact : styles.titleWide;
 
   return (
     <ScrollView
@@ -23,11 +24,25 @@ export function QuestDetail({ quest, compact, onComplete }: { quest: Quest; comp
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
       <View>
-        {!!quest.region && <Text style={styles.region}>{quest.region}</Text>}
-        <Text role="heading" aria-level={2} style={[styles.title, compact && { fontSize: 36, lineHeight: 40 }]}>
-          {quest.title}
-        </Text>
-        {!!quest.story && <Text style={styles.story}>{quest.story}</Text>}
+        {!open && <Text style={styles.status}>Completed</Text>}
+        {editing?.at === 'title' ? (
+          <InlineEdit
+            label="Quest title"
+            initial={quest.title}
+            onSave={(title) => dispatch({ type: 'rename', id: quest.id, title })}
+            onClose={() => stopEditing('title')}
+            style={[styles.title, titleSize, styles.titleField]}
+          />
+        ) : (
+          <View style={styles.titleRow}>
+            <Text role="heading" aria-level={2} style={[styles.title, titleSize]}>
+              {quest.title}
+            </Text>
+            <IconButton label="Edit title" onPress={() => edit({ at: 'title' })}>
+              <Glyph name="pencil" size={20} color={color.muted} />
+            </IconButton>
+          </View>
+        )}
       </View>
 
       <View style={styles.actions}>
@@ -38,32 +53,34 @@ export function QuestDetail({ quest, compact, onComplete }: { quest: Quest; comp
             onPress={() => dispatch({ type: 'track', id: tracked ? null : quest.id })}
           />
         )}
-        <Button label="Edit" onPress={() => router.push({ pathname: '/edit', params: { id: quest.id } })} />
+        <Button
+          label={quest.kind === 'main' ? 'Move to side' : 'Move to main'}
+          icon={<TabIcon tab={quest.kind === 'main' ? 'side' : 'main'} size={20} color={color.text} />}
+          onPress={() => move(quest)}
+        />
       </View>
 
       <Trail quest={quest} />
       <Notes quest={quest} />
 
-      <View style={styles.finish}>
-        {open ? (
+      {editing?.at === 'abandon' ? (
+        <View style={styles.finish}>
+          <Text role="alert" style={styles.confirm}>
+            Abandon this quest and its notes?
+          </Text>
+          <Button label="Abandon quest" tone="danger" onPress={() => abandon(quest)} />
+          <Button label="Keep quest" onPress={() => edit(null)} />
+        </View>
+      ) : (
+        <View style={styles.finish}>
           <Button
-            label="Complete quest"
-            tone={finished ? 'solid' : 'quiet'}
-            onPress={() => {
-              complete(quest);
-              onComplete?.();
-            }}
+            label={open ? 'Complete quest' : 'Reopen quest'}
+            tone={open && finished ? 'solid' : 'quiet'}
+            onPress={() => (open ? complete(quest) : reopen(quest))}
           />
-        ) : (
-          <Button
-            label="Reopen quest"
-            onPress={() => {
-              dispatch({ type: 'reopen', id: quest.id });
-              select(quest.id);
-            }}
-          />
-        )}
-      </View>
+          <Button label="Abandon quest" tone="danger" onPress={() => edit({ at: 'abandon' })} />
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -71,9 +88,13 @@ export function QuestDetail({ quest, compact, onComplete }: { quest: Quest; comp
 const styles = StyleSheet.create({
   content: { padding: 36, gap: 26, maxWidth: 760 },
   compact: { padding: 20, gap: 22 },
-  region: { fontFamily: font.medium, fontSize: 17, color: color.muted },
-  title: { fontFamily: font.title, fontSize: 46, lineHeight: 50, color: color.text },
-  story: { fontFamily: font.body, fontSize: 19, lineHeight: 27, color: color.text, marginTop: 10, maxWidth: 560 },
+  status: { fontFamily: font.medium, fontSize: 17, color: color.muted },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  title: { fontFamily: font.title, color: color.text, flexShrink: 1 },
+  titleWide: { fontSize: 46, lineHeight: 50 },
+  titleCompact: { fontSize: 36, lineHeight: 40 },
+  titleField: { paddingVertical: 4, marginHorizontal: -13, marginVertical: -5 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  finish: { alignItems: 'flex-start' },
+  finish: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  confirm: { fontFamily: font.medium, fontSize: 18, color: color.text },
 });

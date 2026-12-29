@@ -1,23 +1,32 @@
-import { newId, Quest, QuestDraft, QuestState } from './types';
+import { newId, Objective, otherKind, Quest, QuestKind, QuestState } from './types';
 
 export type Action =
   | { type: 'replace'; state: QuestState }
-  | { type: 'add'; id: string; draft: QuestDraft }
-  | { type: 'edit'; id: string; draft: QuestDraft }
+  | { type: 'add'; id: string; kind: QuestKind; title: string }
+  | { type: 'rename'; id: string; title: string }
   | { type: 'notes'; id: string; notes: string }
-  | { type: 'toggleObjective'; id: string; objectiveId: string }
+  | { type: 'move'; id: string }
   | { type: 'addObjective'; id: string; text: string }
+  | { type: 'editObjective'; id: string; objectiveId: string; text: string }
+  | { type: 'toggleObjective'; id: string; objectiveId: string }
+  | { type: 'raiseObjective'; id: string; objectiveId: string }
+  | { type: 'removeObjective'; id: string; objectiveId: string }
+  | { type: 'restoreObjective'; id: string; objective: Objective; index: number }
   | { type: 'complete'; id: string }
   | { type: 'reopen'; id: string; track?: boolean }
+  | { type: 'abandon'; id: string }
   | { type: 'restore'; quest: Quest; index: number; track: boolean }
-  | { type: 'remove'; id: string }
   | { type: 'track'; id: string | null }
+  | { type: 'hideCompleted'; hide: boolean }
   | { type: 'removeSamples' };
 
-const update = (state: QuestState, id: string, change: (q: Quest) => Quest): QuestState => ({
+const update = (state: QuestState, id: string, change: (q: Quest) => Partial<Quest>): QuestState => ({
   ...state,
-  quests: state.quests.map((q) => (q.id === id ? change(q) : q)),
+  quests: state.quests.map((q) => (q.id === id ? { ...q, ...change(q) } : q)),
 });
+
+/** Changing a sample's words makes it the user's own quest. */
+const own = { sample: false };
 
 const keep = (state: QuestState, test: (q: Quest) => boolean): QuestState => {
   const quests = state.quests.filter(test);
@@ -25,52 +34,80 @@ const keep = (state: QuestState, test: (q: Quest) => boolean): QuestState => {
   return { ...state, quests, trackedId: tracked ? state.trackedId : null };
 };
 
+const inserted = <T>(list: T[], index: number, item: T) => [...list.slice(0, index), item, ...list.slice(index)];
+
 export function reducer(state: QuestState, action: Action): QuestState {
   switch (action.type) {
     case 'replace':
       return action.state;
-    case 'add':
-      return {
-        ...state,
-        quests: [
-          ...state.quests,
-          { ...action.draft, id: action.id, notes: '', completedAt: null, createdAt: new Date().toISOString() },
-        ],
+    case 'add': {
+      const quest: Quest = {
+        id: action.id,
+        kind: action.kind,
+        title: action.title,
+        notes: '',
+        objectives: [],
+        completedAt: null,
+        createdAt: new Date().toISOString(),
       };
-    case 'edit':
-      // An edited sample is the user's own quest from then on.
-      return update(state, action.id, (q) => ({ ...q, ...action.draft, sample: false }));
+      return { ...state, quests: [...state.quests, quest] };
+    }
+    case 'rename':
+      return update(state, action.id, () => ({ title: action.title, ...own }));
     case 'notes':
-      return update(state, action.id, (q) => ({ ...q, notes: action.notes }));
-    case 'toggleObjective':
-      return update(state, action.id, (q) => ({
-        ...q,
-        objectives: q.objectives.map((o) => (o.id === action.objectiveId ? { ...o, done: !o.done } : o)),
-      }));
+      return update(state, action.id, () => ({ notes: action.notes, ...own }));
+    case 'move':
+      return update(state, action.id, (q) => ({ kind: otherKind(q.kind) }));
     case 'addObjective':
       return update(state, action.id, (q) => ({
-        ...q,
         objectives: [...q.objectives, { id: newId(), text: action.text, done: false }],
+        ...own,
       }));
+    case 'editObjective':
+      return update(state, action.id, (q) => ({
+        objectives: q.objectives.map((o) => (o.id === action.objectiveId ? { ...o, text: action.text } : o)),
+        ...own,
+      }));
+    case 'toggleObjective':
+      return update(state, action.id, (q) => ({
+        objectives: q.objectives.map((o) => (o.id === action.objectiveId ? { ...o, done: !o.done } : o)),
+      }));
+    case 'raiseObjective':
+      return update(state, action.id, (q) => {
+        const i = q.objectives.findIndex((o) => o.id === action.objectiveId);
+        if (i < 1) return {};
+        const objectives = [...q.objectives];
+        [objectives[i - 1], objectives[i]] = [objectives[i], objectives[i - 1]];
+        return { objectives };
+      });
+    case 'removeObjective':
+      return update(state, action.id, (q) => ({
+        objectives: q.objectives.filter((o) => o.id !== action.objectiveId),
+      }));
+    case 'restoreObjective':
+      return update(state, action.id, (q) => ({ objectives: inserted(q.objectives, action.index, action.objective) }));
     case 'complete':
       return {
-        ...update(state, action.id, (q) => ({ ...q, completedAt: new Date().toISOString() })),
+        ...update(state, action.id, () => ({ completedAt: new Date().toISOString() })),
         trackedId: state.trackedId === action.id ? null : state.trackedId,
       };
     case 'reopen':
       return {
-        ...update(state, action.id, (q) => ({ ...q, completedAt: null })),
+        ...update(state, action.id, () => ({ completedAt: null })),
         trackedId: action.track ? action.id : state.trackedId,
       };
-    case 'restore': {
-      const quests = [...state.quests];
-      quests.splice(action.index, 0, action.quest);
-      return { ...state, quests, trackedId: action.track ? action.quest.id : state.trackedId };
-    }
-    case 'remove':
+    case 'abandon':
       return keep(state, (q) => q.id !== action.id);
+    case 'restore':
+      return {
+        ...state,
+        quests: inserted(state.quests, action.index, action.quest),
+        trackedId: action.track ? action.quest.id : state.trackedId,
+      };
     case 'track':
       return { ...state, trackedId: action.id };
+    case 'hideCompleted':
+      return { ...state, hideCompleted: action.hide };
     case 'removeSamples':
       return keep(state, (q) => !q.sample);
   }
