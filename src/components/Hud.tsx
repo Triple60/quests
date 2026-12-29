@@ -1,0 +1,84 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { useQuests } from '@/quests/store';
+import { nextObjective, Quest } from '@/quests/types';
+import { color, font } from '@/theme';
+
+import { Glyph, Lantern } from './Icons';
+import { Button, IconButton, Panel } from './ui';
+
+/** Always on screen: what you are doing now, plus undo and save problems. */
+export function Hud({ onOpen }: { onOpen: (quest: Quest) => void }) {
+  const { quests, trackedId, dispatch, notice, undo, dismissNotice, saveFailed } = useQuests();
+  const quest = quests.find((q) => q.id === trackedId);
+  const next = quest && nextObjective(quest);
+
+  return (
+    <View style={{ gap: 8 }}>
+      {saveFailed && (
+        <Panel style={styles.bar}>
+          <Text role="alert" style={[styles.message, { color: color.danger }]}>
+            Quests can’t save on this device right now. Changes will be lost when you close the app.
+          </Text>
+        </Panel>
+      )}
+      {notice && (
+        <Panel style={styles.bar}>
+          <Text role="status" style={styles.message}>
+            {notice.message}
+          </Text>
+          <Button label="Undo" onPress={undo} />
+          <IconButton label="Dismiss" onPress={dismissNotice}>
+            <Glyph name="close" color={color.muted} />
+          </IconButton>
+        </Panel>
+      )}
+      <Panel style={styles.bar}>
+        <Lantern size={26} color={quest ? color.lantern : color.muted} />
+        {quest ? (
+          <>
+            <Pressable
+              role="button"
+              aria-label={`Open tracked quest: ${quest.title}`}
+              onPress={() => onOpen(quest)}
+              style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={styles.title}>
+                {quest.title}
+              </Text>
+              <Text numberOfLines={2} style={styles.next}>
+                {next ? next.text : quest.objectives.length ? 'Every objective is done' : 'No objectives set'}
+              </Text>
+            </Pressable>
+            {next && (
+              <IconButton
+                label={`Mark done: ${next.text}`}
+                onPress={() => dispatch({ type: 'toggleObjective', id: quest.id, objectiveId: next.id })}>
+                <View style={styles.tick}>
+                  <Glyph name="check" size={18} color={color.lantern} />
+                </View>
+              </IconButton>
+            )}
+          </>
+        ) : (
+          <Text style={[styles.next, { flex: 1 }]}>No quest tracked. Open one and choose Track quest.</Text>
+        )}
+      </Panel>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingLeft: 18, paddingRight: 12, minHeight: 66 },
+  title: { fontFamily: font.medium, fontSize: 16, color: color.muted },
+  next: { fontFamily: font.medium, fontSize: 19, lineHeight: 23, color: color.text },
+  message: { flex: 1, fontFamily: font.medium, fontSize: 18, lineHeight: 23, color: color.text },
+  tick: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
+    borderColor: color.lantern,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

@@ -1,0 +1,99 @@
+import { ComponentProps, ReactNode, useState } from 'react';
+import { Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
+
+import { color, font, growWithText, noOutline } from '@/theme';
+
+type ButtonProps = {
+  label: string;
+  onPress: () => void;
+  icon?: ReactNode;
+  tone?: 'solid' | 'quiet' | 'danger' | 'plain';
+  style?: StyleProp<ViewStyle>;
+};
+
+export function Button({ label, onPress, icon, tone = 'quiet', style }: ButtonProps) {
+  return (
+    <Pressable
+      role="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.button, tone === 'solid' && styles.solid, tone === 'plain' && styles.plain, pressed && styles.pressed, style]}>
+      {icon}
+      <Text
+        style={[
+          styles.buttonText,
+          tone === 'solid' && { color: color.ink },
+          tone === 'danger' && { color: color.danger },
+        ]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function IconButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  return (
+    <Pressable
+      role="button"
+      aria-label={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+      {children}
+    </Pressable>
+  );
+}
+
+export function Field({ style, multiline, onFocus, onBlur, ...props }: ComponentProps<typeof TextInput>) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <TextInput
+      placeholderTextColor={color.muted}
+      multiline={multiline}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        onBlur?.(e);
+      }}
+      style={[styles.field, noOutline, multiline && growWithText, focused && { borderColor: color.lantern }, style]}
+      {...props}
+    />
+  );
+}
+
+export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.panel, style]}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  solid: { backgroundColor: color.text, borderColor: color.text },
+  plain: { borderColor: 'transparent', paddingHorizontal: 8 },
+  pressed: { opacity: 0.65 },
+  buttonText: { fontFamily: font.bold, fontSize: 17, color: color.text },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
+  field: {
+    fontFamily: font.body,
+    fontSize: 18,
+    color: color.text,
+    backgroundColor: color.field,
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 46,
+  },
+  panel: { backgroundColor: color.panel, borderRadius: 6 },
+});
