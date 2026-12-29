@@ -50,7 +50,8 @@ function Row({ quest, on, onOpen }: { quest: Quest; on: boolean; onOpen: (quest:
 
   // Keep the open quest in view when the arrow keys or completing it move it.
   useEffect(() => {
-    if (on && Platform.OS === 'web') (ref.current as unknown as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+    if (on && Platform.OS === 'web')
+      (ref.current as unknown as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
   }, [on, position]);
 
   const second = on ? color.inkMuted : completed ? color.faded : color.muted;

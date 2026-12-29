@@ -17,7 +17,7 @@ npm start        # shows a QR code for the Expo Go app on iPhone
 
 ## Where things are
 
-- `src/app` – screens: the log, and a single quest on phones
+- `src/app` – screens: the log, a single quest on phones, and settings
 - `src/components` – the pieces those screens are made of
 - `src/quests` – quest data, actions, and `storage.ts`, the only file that knows where quests are saved
 - `src/theme.ts` – colors and fonts

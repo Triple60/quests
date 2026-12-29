@@ -39,6 +39,7 @@ function Screens({ fontsReady }: { fontsReady: boolean }) {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" options={{ title: 'Quests' }} />
       <Stack.Screen name="quest" options={{ title: 'Quest' }} />
+      <Stack.Screen name="settings" options={{ title: 'Settings' }} />
     </Stack>
   );
 }

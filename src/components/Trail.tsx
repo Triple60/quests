@@ -8,6 +8,7 @@ import { color, font } from '@/theme';
 
 import { Glyph } from './Icons';
 import { InlineEdit } from './InlineEdit';
+import { canHover, Reveal, Revealed } from './Reveal';
 import { Button, IconButton } from './ui';
 
 const WIDTH = 56;
@@ -28,7 +29,11 @@ function Segment({ index, last, height, walkedIn, walkedOut }: SegmentProps) {
   return (
     <>
       {index > 0 && (
-        <Path fill="none" {...paint(walkedIn)} d={`M${edge} 0C${edge} ${NODE_Y / 2} ${x} ${NODE_Y / 2} ${x} ${NODE_Y}`} />
+        <Path
+          fill="none"
+          {...paint(walkedIn)}
+          d={`M${edge} 0C${edge} ${NODE_Y / 2} ${x} ${NODE_Y / 2} ${x} ${NODE_Y}`}
+        />
       )}
       {!last && (
         <Path
@@ -37,6 +42,30 @@ function Segment({ index, last, height, walkedIn, walkedOut }: SegmentProps) {
           d={`M${x} ${NODE_Y}C${x} ${NODE_Y + reach * 0.5} ${edge} ${NODE_Y + reach * 0.5} ${edge} ${height}`}
         />
       )}
+    </>
+  );
+}
+
+/** Arrows that move an objective along the trail. */
+function Shift({ quest, index }: { quest: Quest; index: number }) {
+  const { dispatch } = useQuests();
+  const { id: objectiveId, text } = quest.objectives[index];
+  const arrow = (by: 1 | -1, possible: boolean) =>
+    possible ? (
+      <IconButton
+        keepFocus
+        narrow
+        label={`Move ${by < 0 ? 'up' : 'down'}: ${text}`}
+        onPress={() => dispatch({ type: 'shiftObjective', id: quest.id, objectiveId, by })}>
+        <Glyph name={by < 0 ? 'up' : 'down'} color={color.muted} />
+      </IconButton>
+    ) : (
+      <View style={{ width: 32 }} />
+    );
+  return (
+    <>
+      {arrow(-1, index > 0)}
+      {arrow(1, index < quest.objectives.length - 1)}
     </>
   );
 }
@@ -56,7 +85,7 @@ export function Trail({ quest }: { quest: Quest }) {
         const x = nodeX(i);
         const editingThis = editing?.at === 'objective' && editing.id === o.id;
         return (
-          <View
+          <Reveal
             key={o.id}
             onLayout={(e) => {
               const h = e.nativeEvent.layout.height;
@@ -109,24 +138,23 @@ export function Trail({ quest }: { quest: Quest }) {
                   onClose={() => stopEditing('objective', o.id)}
                   style={{ flex: 1 }}
                 />
-                {i > 0 && (
-                  <IconButton
-                    keepFocus
-                    label="Move objective up"
-                    onPress={() => dispatch({ type: 'raiseObjective', id: quest.id, objectiveId: o.id })}>
-                    <Glyph name="up" color={color.muted} />
-                  </IconButton>
-                )}
+                <Shift quest={quest} index={i} />
                 <IconButton keepFocus label="Remove objective" onPress={() => removeObjective(quest, o)}>
                   <Glyph name="close" color={color.muted} />
                 </IconButton>
               </>
             ) : (
-              <IconButton label={`Edit objective: ${o.text}`} onPress={() => edit({ at: 'objective', id: o.id })}>
-                <Glyph name="pencil" size={18} color={color.muted} />
-              </IconButton>
+              <Revealed>
+                <View style={styles.controls}>
+                  <IconButton label={`Edit objective: ${o.text}`} onPress={() => edit({ at: 'objective', id: o.id })}>
+                    <Glyph name="quill" size={20} color={color.lantern} />
+                  </IconButton>
+                  {/* On touch screens these would crowd the text, so they wait for editing. */}
+                  {canHover() && <Shift quest={quest} index={i} />}
+                </View>
+              </Revealed>
             )}
-          </View>
+          </Reveal>
         );
       })}
 
@@ -160,6 +188,7 @@ const styles = StyleSheet.create({
   text: { fontFamily: font.body, fontSize: 19, lineHeight: 25, color: color.text, paddingTop: 11, paddingBottom: 12 },
   done: { color: color.muted },
   next: { fontFamily: font.bold },
+  controls: { flexDirection: 'row' },
   newField: { marginTop: 8, marginLeft: WIDTH + 6 },
   add: { alignSelf: 'flex-start', marginTop: 6 },
 });

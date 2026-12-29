@@ -7,14 +7,11 @@ import { color, font } from '@/theme';
 import { Glyph, Lantern } from './Icons';
 import { Button, IconButton, Panel } from './ui';
 
-/** Always on screen: what you are doing now, plus undo and save problems. */
-export function Hud({ onOpen }: { onOpen: (quest: Quest) => void }) {
-  const { quests, trackedId, dispatch, notice, undo, dismissNotice, saveFailed } = useQuests();
-  const quest = quests.find((q) => q.id === trackedId);
-  const next = quest && nextObjective(quest);
-
+/** Undo and save problems. */
+export function Notices() {
+  const { notice, undo, dismissNotice, saveFailed } = useQuests();
   return (
-    <View style={{ gap: 8 }}>
+    <>
       {saveFailed && (
         <Panel style={styles.bar}>
           <Text role="alert" style={[styles.message, { color: color.danger }]}>
@@ -33,6 +30,19 @@ export function Hud({ onOpen }: { onOpen: (quest: Quest) => void }) {
           </IconButton>
         </Panel>
       )}
+    </>
+  );
+}
+
+/** Always on screen: what you are doing now. */
+export function Hud({ onOpen }: { onOpen: (quest: Quest) => void }) {
+  const { quests, trackedId, dispatch } = useQuests();
+  const quest = quests.find((q) => q.id === trackedId);
+  const next = quest && nextObjective(quest);
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Notices />
       <Panel style={styles.bar}>
         <Lantern size={26} color={quest ? color.lantern : color.muted} />
         {quest ? (
@@ -68,7 +78,15 @@ export function Hud({ onOpen }: { onOpen: (quest: Quest) => void }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingLeft: 18, paddingRight: 12, minHeight: 66 },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 10,
+    paddingLeft: 18,
+    paddingRight: 12,
+    minHeight: 66,
+  },
   title: { fontFamily: font.medium, fontSize: 16, color: color.muted },
   next: { fontFamily: font.medium, fontSize: 19, lineHeight: 23, color: color.text },
   message: { flex: 1, fontFamily: font.medium, fontSize: 18, lineHeight: 23, color: color.text },

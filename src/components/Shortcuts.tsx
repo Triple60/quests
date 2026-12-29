@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -5,20 +6,59 @@ import { useQuests } from '@/quests/store';
 import { otherKind } from '@/quests/types';
 import { color, font } from '@/theme';
 
-type Shortcut = {
+export type Shortcut = {
   /** Shown on the key caps. */
   keys: string[];
   label: string;
+  /** Works, but is only listed in Settings. */
+  quiet?: boolean;
   /** Returns the action for a pressed key, or nothing if it isn't ours. */
   on?: (key: string) => (() => void) | undefined;
 };
 
-/** What the keyboard can do right now. Drives both the keys and the bar. */
-function useShortcutList(): Shortcut[] {
+export const is = (wanted: string, run: () => void) => (key: string) =>
+  key.toLowerCase() === wanted ? run : undefined;
+
+/** Everything the keyboard can do, as listed in Settings. */
+export const allShortcuts: { group: string; items: { keys: string[]; label: string }[] }[] = [
+  {
+    group: 'Getting around',
+    items: [
+      { keys: ['↑', '↓'], label: 'Select a quest' },
+      { keys: ['←', '→'], label: 'Switch between main and side quests' },
+      { keys: ['H'], label: 'Hide or show completed quests' },
+      { keys: ['S'], label: 'Open settings' },
+      { keys: ['?'], label: 'Show this list' },
+    ],
+  },
+  {
+    group: 'The selected quest',
+    items: [
+      { keys: ['1–9'], label: 'Check or uncheck an objective by its position' },
+      { keys: ['O'], label: 'Add an objective' },
+      { keys: ['E'], label: 'Edit the title' },
+      { keys: ['J'], label: 'Write in the notes' },
+      { keys: ['T'], label: 'Track or stop tracking' },
+      { keys: ['M'], label: 'Move between main and side' },
+      { keys: ['C'], label: 'Complete or reopen' },
+      { keys: ['Del'], label: 'Abandon' },
+    ],
+  },
+  {
+    group: 'Anywhere',
+    items: [
+      { keys: ['N'], label: 'Start a new quest in the open tab' },
+      { keys: ['Z'], label: 'Undo, while the message is showing' },
+      { keys: ['Enter'], label: 'Save what you are typing' },
+      { keys: ['Esc'], label: 'Cancel, or go back' },
+    ],
+  },
+];
+
+/** What the keyboard can do in the log right now. */
+export function useLogShortcuts(): Shortcut[] {
   const store = useQuests();
   const { visible, selected: quest, select, tab, setTab, editing, edit, dispatch, trackedId } = store;
-
-  const is = (wanted: string, run: () => void) => (key: string) => (key.toLowerCase() === wanted ? run : undefined);
 
   switch (editing?.at) {
     case 'newQuest':
@@ -63,7 +103,7 @@ function useShortcutList(): Shortcut[] {
           ? () => setTab(otherKind(tab))
           : undefined,
     },
-    { keys: ['N'], label: 'New', on: is('n', () => edit({ at: 'newQuest' })) },
+    { keys: ['N'], label: 'New quest', on: is('n', () => edit({ at: 'newQuest' })) },
   );
   if (quest) {
     const count = Math.min(quest.objectives.length, 9);
@@ -79,13 +119,9 @@ function useShortcutList(): Shortcut[] {
         },
       });
     }
-    list.push(
-      { keys: ['O'], label: 'Objective', on: is('o', () => edit({ at: 'newObjective' })) },
-      { keys: ['E'], label: 'Title', on: is('e', () => edit({ at: 'title' })) },
-      { keys: ['J'], label: 'Notes', on: is('j', () => edit({ at: 'notes' })) },
-    );
+    const tracked = trackedId === quest.id;
+    list.push({ keys: ['O'], label: 'Add objective', on: is('o', () => edit({ at: 'newObjective' })) });
     if (!quest.completedAt) {
-      const tracked = trackedId === quest.id;
       list.push({
         keys: ['T'],
         label: tracked ? 'Untrack' : 'Track',
@@ -94,34 +130,52 @@ function useShortcutList(): Shortcut[] {
     }
     list.push(
       {
-        keys: ['M'],
-        label: quest.kind === 'main' ? 'Move to side' : 'Move to main',
-        on: is('m', () => store.move(quest)),
-      },
-      {
         keys: ['C'],
         label: quest.completedAt ? 'Reopen' : 'Complete',
         on: is('c', () => (quest.completedAt ? store.reopen(quest) : store.complete(quest))),
       },
-      { keys: ['Del'], label: 'Abandon', on: is('delete', () => edit({ at: 'abandon' })) },
+      { quiet: true, keys: ['E'], label: 'Title', on: is('e', () => edit({ at: 'title' })) },
+      { quiet: true, keys: ['J'], label: 'Notes', on: is('j', () => edit({ at: 'notes' })) },
+      { quiet: true, keys: ['M'], label: 'Move', on: is('m', () => store.move(quest)) },
+      { quiet: true, keys: ['Del'], label: 'Abandon', on: is('delete', () => edit({ at: 'abandon' })) },
     );
   }
   if (store.completedCount) {
     list.push({
+      quiet: true,
       keys: ['H'],
-      label: store.hideCompleted ? 'Show completed' : 'Hide completed',
+      label: 'Completed',
       on: is('h', () => dispatch({ type: 'hideCompleted', hide: !store.hideCompleted })),
     });
   }
   if (store.notice) list.push({ keys: ['Z'], label: 'Undo', on: is('z', store.undo) });
+  list.push(
+    { quiet: true, keys: ['S'], label: 'Settings', on: is('s', () => router.push('/settings')) },
+    {
+      keys: ['?'],
+      label: 'All shortcuts',
+      on: is('?', () => router.push({ pathname: '/settings', params: { view: 'shortcuts' } })),
+    },
+  );
   return list;
 }
 
-/** Keyboard control for the log, with a bar of what each key does. */
-export function Shortcuts() {
-  const list = useShortcutList();
-  const latest = useRef(list);
-  latest.current = list;
+export function Keys({ keys }: { keys: string[] }) {
+  return (
+    <View style={styles.keys}>
+      {keys.map((key) => (
+        <View key={key} style={styles.cap}>
+          <Text style={styles.key}>{key}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Listens for keys, and shows the most useful ones along the bottom. */
+export function ShortcutBar({ shortcuts }: { shortcuts: Shortcut[] }) {
+  const latest = useRef(shortcuts);
+  latest.current = shortcuts;
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -146,18 +200,14 @@ export function Shortcuts() {
 
   return (
     <View role="region" aria-label="Keyboard shortcuts" style={styles.bar}>
-      {list.map((shortcut) => (
-        <View key={shortcut.label} style={styles.item}>
-          {shortcut.keys.map((key) => (
-            
-              <View key={key} style={styles.cap}>
-                <Text style={styles.key}>{key}</Text>
-              </View>
-            
-          ))}
-          <Text style={styles.label}>{shortcut.label}</Text>
-        </View>
-      ))}
+      {shortcuts
+        .filter((s) => !s.quiet)
+        .map((shortcut) => (
+          <View key={shortcut.label} style={styles.item}>
+            <Keys keys={shortcut.keys} />
+            <Text style={styles.label}>{shortcut.label}</Text>
+          </View>
+        ))}
     </View>
   );
 }
@@ -167,14 +217,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    columnGap: 16,
+    columnGap: 24,
     rowGap: 6,
     minHeight: 44,
     paddingVertical: 9,
     paddingHorizontal: 20,
     backgroundColor: color.panelDeep,
   },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  keys: { flexDirection: 'row', gap: 4 },
   cap: {
     minWidth: 24,
     height: 24,
@@ -185,5 +236,5 @@ const styles = StyleSheet.create({
     backgroundColor: color.text,
   },
   key: { fontFamily: font.bold, fontSize: 14, lineHeight: 18, color: color.ink },
-  label: { fontFamily: font.medium, fontSize: 15, color: color.text, marginLeft: 3 },
+  label: { fontFamily: font.medium, fontSize: 16, color: color.text },
 });

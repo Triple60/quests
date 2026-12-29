@@ -9,14 +9,22 @@ type ButtonProps = {
   icon?: ReactNode;
   tone?: 'solid' | 'quiet' | 'danger' | 'plain';
   style?: StyleProp<ViewStyle>;
+  'aria-label'?: string;
 };
 
-export function Button({ label, onPress, icon, tone = 'quiet', style }: ButtonProps) {
+export function Button({ label, 'aria-label': ariaLabel, onPress, icon, tone = 'quiet', style }: ButtonProps) {
   return (
     <Pressable
       role="button"
+      aria-label={ariaLabel}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, tone === 'solid' && styles.solid, tone === 'plain' && styles.plain, pressed && styles.pressed, style]}>
+      style={({ pressed }) => [
+        styles.button,
+        tone === 'solid' && styles.solid,
+        tone === 'plain' && styles.plain,
+        pressed && styles.pressed,
+        style,
+      ]}>
       {icon}
       <Text
         style={[
@@ -35,16 +43,22 @@ const holdFocus = (
   Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
 ) as object;
 
-type IconButtonProps = { label: string; onPress: () => void; children: ReactNode; keepFocus?: boolean };
+type IconButtonProps = {
+  label: string;
+  onPress: () => void;
+  children: ReactNode;
+  keepFocus?: boolean;
+  narrow?: boolean;
+};
 
-export function IconButton({ label, onPress, children, keepFocus }: IconButtonProps) {
+export function IconButton({ label, onPress, children, keepFocus, narrow }: IconButtonProps) {
   return (
     <Pressable
       role="button"
       aria-label={label}
       onPress={onPress}
       {...(keepFocus && holdFocus)}
-      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.iconButton, narrow && styles.narrow, pressed && styles.pressed]}>
       {children}
     </Pressable>
   );
@@ -91,6 +105,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.65 },
   buttonText: { fontFamily: font.bold, fontSize: 17, color: color.text },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
+  narrow: { width: 32 },
   field: {
     fontFamily: font.body,
     fontSize: 18,

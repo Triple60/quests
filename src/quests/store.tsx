@@ -10,9 +10,7 @@ type Notice = { message: string; undo: Action } | null;
 
 /** The one thing being typed in or confirmed, if any. */
 export type Editing =
-  | { at: 'newQuest' | 'title' | 'newObjective' | 'notes' | 'abandon' }
-  | { at: 'objective'; id: string }
-  | null;
+  { at: 'newQuest' | 'title' | 'newObjective' | 'notes' | 'abandon' } | { at: 'objective'; id: string } | null;
 
 type Store = QuestState & {
   ready: boolean;
@@ -37,6 +35,7 @@ type Store = QuestState & {
   reopen: (quest: Quest) => void;
   move: (quest: Quest) => void;
   abandon: (quest: Quest) => void;
+  restore: (quest: Quest) => void;
   removeObjective: (quest: Quest, objective: Objective) => void;
 
   notice: Notice;
@@ -101,9 +100,7 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
     const inTab = state.quests.filter((q) => q.kind === tab);
     const tracked = (q: Quest) => Number(q.id === state.trackedId);
     const open = inTab.filter((q) => !q.completedAt).sort((a, b) => tracked(b) - tracked(a));
-    const completed = inTab
-      .filter((q) => q.completedAt)
-      .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
+    const completed = inTab.filter((q) => q.completedAt).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
     // The open quest stays put when it is completed, even while others are hidden.
     const shown = state.hideCompleted ? completed.filter((q) => q.id === selectedId) : completed;
     return { visible: [...open, ...shown], completedCount: completed.length };
@@ -163,13 +160,19 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
         message: `Quest abandoned: ${quest.title}`,
         undo: {
           type: 'restore',
-          quest,
+          id: quest.id,
           index: state.quests.findIndex((q) => q.id === quest.id),
           track: state.trackedId === quest.id,
         },
       });
       setEditing(null);
       dispatch({ type: 'abandon', id: quest.id });
+    },
+    restore: (quest) => {
+      setNotice({ message: `Quest restored: ${quest.title}`, undo: { type: 'abandon', id: quest.id } });
+      dispatch({ type: 'restore', id: quest.id });
+      remember(quest.kind, quest.id);
+      setTab(quest.kind);
     },
     removeObjective: (quest, objective) => {
       setNotice({

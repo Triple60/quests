@@ -7,6 +7,7 @@ import { color, font } from '@/theme';
 import { Glyph, Lantern, TabIcon } from './Icons';
 import { InlineEdit } from './InlineEdit';
 import { Notes } from './Notes';
+import { Reveal, Revealed } from './Reveal';
 import { Trail } from './Trail';
 import { Button, IconButton } from './ui';
 
@@ -34,14 +35,16 @@ export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolea
             style={[styles.title, titleSize, styles.titleField]}
           />
         ) : (
-          <View style={styles.titleRow}>
+          <Reveal style={styles.titleRow}>
             <Text role="heading" aria-level={2} style={[styles.title, titleSize]}>
               {quest.title}
             </Text>
-            <IconButton label="Edit title" onPress={() => edit({ at: 'title' })}>
-              <Glyph name="pencil" size={20} color={color.muted} />
-            </IconButton>
-          </View>
+            <Revealed>
+              <IconButton label="Edit title" onPress={() => edit({ at: 'title' })}>
+                <Glyph name="quill" size={24} color={color.lantern} />
+              </IconButton>
+            </Revealed>
+          </Reveal>
         )}
       </View>
 
@@ -66,7 +69,7 @@ export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolea
       {editing?.at === 'abandon' ? (
         <View style={styles.finish}>
           <Text role="alert" style={styles.confirm}>
-            Abandon this quest and its notes?
+            Abandon this quest? You can restore it later from Settings.
           </Text>
           <Button label="Abandon quest" tone="danger" onPress={() => abandon(quest)} />
           <Button label="Keep quest" onPress={() => edit(null)} />

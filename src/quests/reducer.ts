@@ -9,13 +9,13 @@ export type Action =
   | { type: 'addObjective'; id: string; text: string }
   | { type: 'editObjective'; id: string; objectiveId: string; text: string }
   | { type: 'toggleObjective'; id: string; objectiveId: string }
-  | { type: 'raiseObjective'; id: string; objectiveId: string }
+  | { type: 'shiftObjective'; id: string; objectiveId: string; by: 1 | -1 }
   | { type: 'removeObjective'; id: string; objectiveId: string }
   | { type: 'restoreObjective'; id: string; objective: Objective; index: number }
   | { type: 'complete'; id: string }
   | { type: 'reopen'; id: string; track?: boolean }
   | { type: 'abandon'; id: string }
-  | { type: 'restore'; quest: Quest; index: number; track: boolean }
+  | { type: 'restore'; id: string; index?: number; track?: boolean }
   | { type: 'track'; id: string | null }
   | { type: 'hideCompleted'; hide: boolean }
   | { type: 'removeSamples' };
@@ -72,12 +72,13 @@ export function reducer(state: QuestState, action: Action): QuestState {
       return update(state, action.id, (q) => ({
         objectives: q.objectives.map((o) => (o.id === action.objectiveId ? { ...o, done: !o.done } : o)),
       }));
-    case 'raiseObjective':
+    case 'shiftObjective':
       return update(state, action.id, (q) => {
         const i = q.objectives.findIndex((o) => o.id === action.objectiveId);
-        if (i < 1) return {};
+        const to = i + action.by;
+        if (i < 0 || to < 0 || to >= q.objectives.length) return {};
         const objectives = [...q.objectives];
-        [objectives[i - 1], objectives[i]] = [objectives[i], objectives[i - 1]];
+        [objectives[to], objectives[i]] = [objectives[i], objectives[to]];
         return { objectives };
       });
     case 'removeObjective':
@@ -97,18 +98,25 @@ export function reducer(state: QuestState, action: Action): QuestState {
         trackedId: action.track ? action.id : state.trackedId,
       };
     case 'abandon':
-      return keep(state, (q) => q.id !== action.id);
-    case 'restore':
+      return {
+        ...keep(state, (q) => q.id !== action.id),
+        abandoned: [...state.quests.filter((q) => q.id === action.id), ...(state.abandoned ?? [])],
+      };
+    case 'restore': {
+      const quest = state.abandoned?.find((q) => q.id === action.id);
+      if (!quest) return state;
       return {
         ...state,
-        quests: inserted(state.quests, action.index, action.quest),
-        trackedId: action.track ? action.quest.id : state.trackedId,
+        abandoned: state.abandoned?.filter((q) => q !== quest),
+        quests: inserted(state.quests, action.index ?? state.quests.length, quest),
+        trackedId: action.track ? quest.id : state.trackedId,
       };
+    }
     case 'track':
       return { ...state, trackedId: action.id };
     case 'hideCompleted':
       return { ...state, hideCompleted: action.hide };
     case 'removeSamples':
-      return keep(state, (q) => !q.sample);
+      return { ...keep(state, (q) => !q.sample), abandoned: state.abandoned?.filter((q) => !q.sample) };
   }
 }

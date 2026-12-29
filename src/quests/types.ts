@@ -23,6 +23,8 @@ export type QuestState = {
   quests: Quest[];
   trackedId: string | null;
   hideCompleted?: boolean;
+  /** Newest first. Would be archived cards in Trello. */
+  abandoned?: Quest[];
 };
 
 let counter = 0;
