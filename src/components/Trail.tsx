@@ -51,7 +51,7 @@ function Shift({ quest, index }: { quest: Quest; index: number }) {
   const { dispatch } = useQuests();
   const { id: objectiveId, text } = quest.objectives[index];
   const arrow = (by: 1 | -1, possible: boolean) =>
-    possible ? (
+    possible && (
       <IconButton
         keepFocus
         narrow
@@ -59,8 +59,6 @@ function Shift({ quest, index }: { quest: Quest; index: number }) {
         onPress={() => dispatch({ type: 'shiftObjective', id: quest.id, objectiveId, by })}>
         <Glyph name={by < 0 ? 'up' : 'down'} color={color.muted} />
       </IconButton>
-    ) : (
-      <View style={{ width: 32 }} />
     );
   return (
     <>
