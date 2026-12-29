@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useContext, useState } from 'react';
-import { Platform, View, ViewProps } from 'react-native';
+import { Platform, View, ViewProps, ViewStyle } from 'react-native';
 
 const Shown = createContext(true);
 
@@ -26,8 +26,18 @@ export function Reveal({ children, ...props }: ViewProps & { children: ReactNode
   );
 }
 
-/** Hidden by opacity rather than removed, so Tab can still reach it. */
+const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Fades and slides in from the left. Hidden by opacity rather than removed, so Tab can still reach it. */
 export function Revealed({ children }: { children: ReactNode }) {
   const shown = useContext(Shown);
-  return <View style={{ opacity: canHover() ? Number(shown) : 0.55 }}>{children}</View>;
+  if (!canHover()) return <View style={{ opacity: 0.55 }}>{children}</View>;
+
+  const slide = !shown && !lessMotion() ? -12 : 0;
+  const transition = {
+    transitionProperty: 'opacity, transform',
+    transitionDuration: '180ms',
+    transitionTimingFunction: 'ease-out',
+  } as ViewStyle;
+  return <View style={[{ opacity: Number(shown), transform: [{ translateX: slide }] }, transition]}>{children}</View>;
 }
