@@ -23,10 +23,25 @@ type Status =
   | 'refused'
   | 'failed';
 
+export type Health =
+  /** Not set up in this copy of the app. */
+  | 'none'
+  | 'off'
+  | 'good'
+  /** Can't sync for now. Changes are waiting. */
+  | 'waiting'
+  /** Needs the user to do something, or has been failing for a while. */
+  | 'trouble';
+
 type Trello = {
   available: boolean;
   connected: boolean;
   status: Status;
+  /** How the last attempt went. Unlike `status`, doesn't blink while the next one runs. */
+  outcome: Exclude<Status, 'syncing'>;
+  /** It has been failing for minutes even though the device is online. */
+  stuck: boolean;
+  health: Health;
   lastSynced: Date | null;
   boardUrl: string | null;
   connect: () => void;
@@ -41,6 +56,8 @@ const SETTLE = 1_200;
 const EVERY = 60_000;
 /** Lets another tab's changes arrive here before we build on them. */
 const HANDOVER = 3_000;
+/** A shorter hiccup isn't worth interrupting anyone for. */
+const PATIENCE = 3 * 60_000;
 const tabId = newId();
 
 const Context = createContext<Trello | null>(null);
@@ -72,7 +89,18 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
   latest.current = state;
 
   const [connected, setConnected] = useState(false);
-  const [status, setStatus] = useState<Status>('off');
+  const [syncing, setSyncing] = useState(false);
+  const [outcome, setOutcome] = useState<Trello['outcome']>('off');
+  const [stuck, setStuck] = useState(false);
+  const failingSince = useRef<number | null>(null);
+  const setStatus = useCallback((next: Status) => {
+    setSyncing(next === 'syncing');
+    if (next === 'syncing') return;
+    setOutcome(next);
+    const failing = next === 'offline' || next === 'failed';
+    failingSince.current = failing ? (failingSince.current ?? Date.now()) : null;
+    setStuck(failing && navigator.onLine && Date.now() - failingSince.current! >= PATIENCE);
+  }, []);
   const [lastSynced, setLastSynced] = useState<Date | null>(null);
   const [boardUrl, setBoardUrl] = useState<string | null>(null);
   const base = useRef<Doc | null>(null);
@@ -155,7 +183,7 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
         void run();
       }
     }
-  }, [dispatch]);
+  }, [dispatch, setStatus]);
 
   // On opening, on coming back, and every so often in between.
   useEffect(() => {
@@ -166,11 +194,13 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
     const timer = setInterval(wake, EVERY);
     window.addEventListener('focus', wake);
     window.addEventListener('online', wake);
+    window.addEventListener('offline', wake);
     document.addEventListener('visibilitychange', wake);
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', wake);
       window.removeEventListener('online', wake);
+      window.removeEventListener('offline', wake);
       document.removeEventListener('visibilitychange', wake);
     };
   }, [ready, run]);
@@ -185,7 +215,18 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
   const value: Trello = {
     available: trelloAvailable,
     connected,
-    status,
+    status: syncing ? 'syncing' : outcome,
+    outcome,
+    stuck,
+    health: !trelloAvailable
+      ? 'none'
+      : outcome === 'signedOut' || outcome === 'lost' || outcome === 'refused' || stuck
+        ? 'trouble'
+        : outcome === 'offline' || outcome === 'failed'
+          ? 'waiting'
+          : connected
+            ? 'good'
+            : 'off',
     lastSynced,
     boardUrl,
     connect,

@@ -9,6 +9,7 @@ export const trelloAvailable = Platform.OS === 'web' && !!TRELLO_KEY;
 const TOKEN = 'quests/trello-token';
 const ENDED = 'quests/trello-ended';
 const NONCE = 'quests/trello-nonce';
+const DECLINED = 'quests/trello-declined';
 
 const read = (name: string) => {
   try {
@@ -28,17 +29,21 @@ export function forgetToken(by: 'user' | 'trello') {
     localStorage.removeItem(TOKEN);
     if (by === 'trello') localStorage.setItem(ENDED, '1');
     else localStorage.removeItem(ENDED);
+    localStorage.removeItem(DECLINED);
   } catch {
     // Nothing was stored.
   }
 }
 
+/** Whether the last trip to Trello came back without a login. */
+export const wasDeclined = () => !getToken() && read(DECLINED) !== null;
+
 /** Sends the browser to Trello's own page, which comes back with a token. */
 export function connect() {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
   localStorage.setItem(NONCE, nonce);
-  const back = new URL(location.href);
-  back.hash = '';
+  // Every page of the app sits beside this one.
+  const back = new URL('settings', location.href);
   back.search = `?view=trello&connect=${nonce}`;
   const page = new URL('https://trello.com/1/authorize');
   page.search = new URLSearchParams({
@@ -69,6 +74,8 @@ export function finishConnecting() {
   }
   try {
     localStorage.removeItem(NONCE);
+    if (getToken()) localStorage.removeItem(DECLINED);
+    else localStorage.setItem(DECLINED, '1');
   } catch {
     // Storage is off, so there is nothing to clear.
   }

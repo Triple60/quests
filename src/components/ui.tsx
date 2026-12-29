@@ -53,6 +53,11 @@ const holdFocus = (
   Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {}
 ) as object;
 
+/** The browser's own tooltip, since an icon alone may not explain itself. */
+export function tooltip(node: unknown, text: string) {
+  if (Platform.OS === 'web' && node) (node as HTMLElement).title = text;
+}
+
 type IconButtonProps = {
   label: string;
   onPress: () => void;
@@ -68,6 +73,7 @@ export function IconButton({ label, onPress, children, keepFocus, narrow }: Icon
       aria-label={label}
       onPress={onPress}
       {...(keepFocus && holdFocus)}
+      ref={(node) => tooltip(node, label)}
       style={({ pressed }) => [styles.iconButton, narrow && styles.narrow, pressed && styles.pressed]}>
       {children}
     </Pressable>

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useQuests } from '@/quests/store';
 import { nextObjective, Quest } from '@/quests/types';
-import { color, font } from '@/theme';
+import { color, EXTRA_WIDE, font } from '@/theme';
 
 import { Comments } from './Comments';
 import { Glyph, Lantern, TabIcon } from './Icons';
@@ -15,15 +15,36 @@ import { Button, IconButton } from './ui';
 export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolean }) {
   const { trackedId, dispatch, complete, reopen, move, abandon, editing, edit, stopEditing } = useQuests();
   const [dragging, setDragging] = useState(false);
+  const split = useWindowDimensions().width >= EXTRA_WIDE;
   const tracked = trackedId === quest.id;
   const open = quest.completedAt === null;
   const finished = quest.objectives.length > 0 && !nextObjective(quest);
   const titleSize = compact ? styles.titleCompact : styles.titleWide;
 
+  const finish =
+    editing?.at === 'abandon' ? (
+      <View style={styles.finish}>
+        <Text role="alert" style={styles.confirm}>
+          Abandon this quest? You can restore it later from Settings.
+        </Text>
+        <Button label="Abandon quest" tone="danger" onPress={() => abandon(quest)} />
+        <Button label="Keep quest" onPress={() => edit(null)} />
+      </View>
+    ) : (
+      <View style={styles.finish}>
+        <Button
+          label={open ? 'Complete quest' : 'Reopen quest'}
+          tone={open && finished ? 'solid' : 'quiet'}
+          onPress={() => (open ? complete(quest) : reopen(quest))}
+        />
+        <Button label="Abandon quest" tone="danger" onPress={() => edit({ at: 'abandon' })} />
+      </View>
+    );
+
   return (
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={[styles.content, compact && styles.compact]}
+      contentContainerStyle={[styles.content, split && styles.splitContent, compact && styles.compact]}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       // Lets a dragged objective move without the page moving too. On web the handle scrolls the page itself.
@@ -67,33 +88,33 @@ export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolea
         />
       </View>
 
-      <Trail quest={quest} onDragging={setDragging} />
-      <Comments quest={quest} />
-
-      {editing?.at === 'abandon' ? (
-        <View style={styles.finish}>
-          <Text role="alert" style={styles.confirm}>
-            Abandon this quest? You can restore it later from Settings.
-          </Text>
-          <Button label="Abandon quest" tone="danger" onPress={() => abandon(quest)} />
-          <Button label="Keep quest" onPress={() => edit(null)} />
+      {split ? (
+        <View style={styles.columns}>
+          <View style={styles.objectives}>
+            <Trail quest={quest} onDragging={setDragging} />
+            {finish}
+          </View>
+          <View style={styles.comments}>
+            <Comments quest={quest} beside />
+          </View>
         </View>
       ) : (
-        <View style={styles.finish}>
-          <Button
-            label={open ? 'Complete quest' : 'Reopen quest'}
-            tone={open && finished ? 'solid' : 'quiet'}
-            onPress={() => (open ? complete(quest) : reopen(quest))}
-          />
-          <Button label="Abandon quest" tone="danger" onPress={() => edit({ at: 'abandon' })} />
-        </View>
+        <>
+          <Trail quest={quest} onDragging={setDragging} />
+          <Comments quest={quest} />
+          {finish}
+        </>
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 36, gap: 26, maxWidth: 760 },
+  content: { padding: 36, gap: 26, maxWidth: 940 },
+  splitContent: { maxWidth: 1700 },
+  columns: { flexDirection: 'row', gap: 56 },
+  objectives: { flex: 5, gap: 26 },
+  comments: { flex: 4 },
   compact: { padding: 20, gap: 22 },
   status: { fontFamily: font.medium, fontSize: 17, color: color.muted },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },

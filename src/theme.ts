@@ -27,6 +27,15 @@ export const font = {
 /** Two-pane layout from this width up. */
 export const WIDE = 860;
 
+/** From here a quest's comments sit beside its objectives. */
+export const EXTRA_WIDE = 1700;
+
+const clamp = (low: number, value: number, high: number) => Math.round(Math.min(high, Math.max(low, value)));
+
+/** The list pane and margins grow with the window, within reason. */
+export const sideWidth = (window: number) => clamp(380, window * 0.3, 600);
+export const margin = (window: number) => (window >= WIDE ? clamp(28, window * 0.025, 72) : 12);
+
 /** Our own focus border replaces the browser outline on text fields. */
 export const noOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as TextStyle;
 

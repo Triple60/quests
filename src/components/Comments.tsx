@@ -13,7 +13,7 @@ import { Button, Field, IconButton } from './ui';
 const drafts = new Map<string, string>();
 
 /** A running log on the quest. Takes up no room until there is something in it. */
-export function Comments({ quest }: { quest: Quest }) {
+export function Comments({ quest, beside }: { quest: Quest; beside?: boolean }) {
   const { editing, edit, dispatch } = useQuests();
   const [hasDraft, setHasDraft] = useState(drafts.has(quest.id));
 
@@ -60,7 +60,7 @@ export function Comments({ quest }: { quest: Quest }) {
           tone="plain"
           icon={<Glyph name="plus" size={18} color={color.lantern} />}
           onPress={() => edit({ at: 'newComment' })}
-          style={[styles.add, quest.comments.length === 0 && styles.addAlone]}
+          style={[styles.add, quest.comments.length === 0 && !beside && styles.addAlone]}
         />
       )}
     </View>

@@ -45,6 +45,13 @@ const glyphs = {
   close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
   search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 1 0 0-13M15.300 15.300L20.500 20.500',
+  cloudGood:
+    'M7 18.500a4.500 4.500 0 0 1-.600-8.960A6 6 0 0 1 18 9.900a4.350 4.350 0 0 1-.500 8.600zM9.300 13.300l2 2 3.600-3.700',
+  cloudWaiting:
+    'M7 18.500a4.500 4.500 0 0 1-.600-8.960A6 6 0 0 1 18 9.900a4.350 4.350 0 0 1-.500 8.600zM9 13.500h.01M12 13.500h.01M15 13.500h.01',
+  cloudTrouble:
+    'M7 18.500a4.500 4.500 0 0 1-.600-8.960A6 6 0 0 1 18 9.900a4.350 4.350 0 0 1-.500 8.600zM12 9.800v3.200M12 15.700h.01',
+  cloudOff: 'M7 18.500a4.500 4.500 0 0 1-.600-8.960A6 6 0 0 1 18 9.900a4.350 4.350 0 0 1-.500 8.600zM4 4l16.500 16.500',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   quill:
     'M3.500 21C6.500 15.500 10.500 11 15.500 8M6.300 16.600C5.500 9 11 3.200 21 3c-.3 3-1.200 5.500-2.700 7.500l-3 .3 1.200 1.700c-2.600 2.800-6 4.200-10.200 4.100',
@@ -57,7 +64,7 @@ export function Glyph({ name, size = 20, color }: IconProps & { name: keyof type
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
         {...line}
-        strokeWidth={name === 'grip' ? 3 : name === 'quill' || name === 'gear' ? 1.7 : 2.2}
+        strokeWidth={name === 'grip' ? 3 : name === 'quill' || name === 'gear' || name.startsWith('cloud') ? 1.7 : 2.2}
         stroke={color}
         d={glyphs[name]}
       />

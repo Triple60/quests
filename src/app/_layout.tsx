@@ -39,10 +39,10 @@ function Screens({ fontsReady }: { fontsReady: boolean }) {
   // Quests live on the device, so there is nothing to show until they load.
   if (!ready || !fontsReady) return <Landscape />;
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" options={{ title: 'Quests' }} />
-      <Stack.Screen name="quest" options={{ title: 'Quest' }} />
-      <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+    <Stack screenOptions={{ headerShown: false, title: 'Quests' }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="quest" />
+      <Stack.Screen name="settings" />
     </Stack>
   );
 }

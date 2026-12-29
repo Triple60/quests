@@ -8,13 +8,15 @@ import { QuestList, Tabs } from '@/components/QuestList';
 import { Search } from '@/components/Search';
 import { Screen } from '@/components/Screen';
 import { ShortcutBar, useLogShortcuts } from '@/components/Shortcuts';
+import { TrelloStatus } from '@/components/TrelloStatus';
 import { IconButton, Panel } from '@/components/ui';
 import { useQuests } from '@/quests/store';
 import { Quest } from '@/quests/types';
-import { color, font, WIDE } from '@/theme';
+import { color, font, sideWidth, WIDE } from '@/theme';
 
 export default function Log() {
-  const wide = useWindowDimensions().width >= WIDE;
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE;
   const focused = useIsFocused();
   const { selected, select, search, setSearch } = useQuests();
   const shortcuts = useLogShortcuts();
@@ -33,6 +35,7 @@ export default function Log() {
           Quests
         </Text>
         <View style={{ flexDirection: 'row' }}>
+          <TrelloStatus />
           <IconButton
             label={search ? 'Close search' : 'Search'}
             onPress={() => setSearch(search ? null : { query: '', index: 0 })}>
@@ -44,7 +47,7 @@ export default function Log() {
         </View>
       </View>
       <View style={styles.panes}>
-        <Panel style={wide ? styles.side : styles.fill}>
+        <Panel style={wide ? [styles.side, { width: sideWidth(width) }] : styles.fill}>
           {search ? (
             <Search highlight={wide} onOpen={open} />
           ) : (
@@ -73,7 +76,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { fontFamily: font.title, fontSize: 36, lineHeight: 42, color: color.text, paddingHorizontal: 4 },
   panes: { flex: 1, flexDirection: 'row', gap: 16 },
-  side: { width: 400, overflow: 'hidden' },
+  side: { overflow: 'hidden' },
   fill: { flex: 1, overflow: 'hidden' },
   none: { fontFamily: font.body, fontSize: 19, color: color.muted, padding: 36 },
 });

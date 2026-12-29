@@ -12,16 +12,18 @@ import { Button, IconButton, Panel } from './ui';
 /** Undo and save problems. */
 export function Notices() {
   const { notice, undo, dismissNotice, saveFailed } = useQuests();
-  const { status } = useTrello();
+  const { outcome, stuck, connect } = useTrello();
   const onSettings = usePathname().endsWith('/settings');
   const attention =
-    status === 'signedOut'
+    outcome === 'signedOut'
       ? 'Trello has signed Quests out, so changes aren’t syncing.'
-      : status === 'lost'
+      : outcome === 'lost'
         ? 'Quests can’t open its Trello board, so changes aren’t syncing.'
-        : status === 'refused'
+        : outcome === 'refused'
           ? 'Trello turned down some changes.'
-          : null;
+          : stuck
+            ? 'Trello syncing hasn’t been working for a few minutes. Your changes are saved here.'
+            : null;
 
   return (
     <>
@@ -30,7 +32,14 @@ export function Notices() {
           <Text role="status" style={styles.message}>
             {attention}
           </Text>
-          <Button label="Details" onPress={() => router.push({ pathname: '/settings', params: { view: 'trello' } })} />
+          {outcome === 'signedOut' ? (
+            <Button label="Reconnect" tone="solid" onPress={connect} />
+          ) : (
+            <Button
+              label="Details"
+              onPress={() => router.push({ pathname: '/settings', params: { view: 'trello' } })}
+            />
+          )}
         </Panel>
       )}
       {saveFailed && (

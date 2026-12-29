@@ -9,7 +9,7 @@ import { allShortcuts, is, Keys, ShortcutBar } from '@/components/Shortcuts';
 import { TrelloSettings } from '@/components/TrelloSettings';
 import { Button, IconButton, Panel } from '@/components/ui';
 import { useQuests } from '@/quests/store';
-import { color, font, WIDE } from '@/theme';
+import { color, font, sideWidth, WIDE } from '@/theme';
 
 type Page = 'abandoned' | 'trello' | 'shortcuts';
 
@@ -23,7 +23,8 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function Settings() {
   const params = useLocalSearchParams<{ view?: Page }>();
-  const wide = useWindowDimensions().width >= WIDE;
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE;
   const focused = useIsFocused();
   const { abandoned = [], notice, undo } = useQuests();
   const [view, setView] = useState<Page>(pages.some((p) => p.view === params.view) ? params.view! : 'abandoned');
@@ -54,7 +55,7 @@ export default function Settings() {
       </View>
       <View style={styles.panes}>
         {wide && (
-          <Panel style={styles.menu}>
+          <Panel style={[styles.menu, { width: sideWidth(width) }]}>
             {pages.map((page) => {
               const on = page.view === view;
               return (
@@ -159,13 +160,13 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { fontFamily: font.title, fontSize: 36, lineHeight: 42, color: color.text },
   panes: { flex: 1, flexDirection: 'row', gap: 16 },
-  menu: { width: 400, padding: 10, gap: 2 },
+  menu: { padding: 10, gap: 2 },
   main: { flex: 1, overflow: 'hidden' },
   item: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 14, borderRadius: 4 },
   itemOn: { backgroundColor: color.text },
   itemText: { flex: 1, fontFamily: font.title, fontSize: 23, lineHeight: 26, color: color.text },
   count: { fontFamily: font.medium, fontSize: 16, color: color.muted },
-  content: { padding: 36, gap: 36 },
+  content: { padding: 36, gap: 36, maxWidth: 1100 },
   title: { fontFamily: font.title, fontSize: 34, lineHeight: 40, color: color.text, marginBottom: 12 },
   body: { fontFamily: font.body, fontSize: 18, lineHeight: 25, color: color.text },
   row: {

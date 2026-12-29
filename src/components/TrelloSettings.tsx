@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { color, font } from '@/theme';
+import { wasDeclined } from '@/trello/auth';
 import { useTrello } from '@/trello/TrelloProvider';
 
 import { Button } from './ui';
@@ -33,9 +34,16 @@ export function TrelloSettings() {
         <Text role={status === 'signedOut' ? 'alert' : undefined} style={styles.body}>
           {status === 'signedOut'
             ? 'Trello has signed Quests out. Connect again to carry on syncing. Nothing here has been lost.'
-            : 'Keep your quests on a private Trello board, so they’re backed up and shared between your devices. Sample quests you haven’t edited will be removed.'}
+            : wasDeclined()
+              ? 'Trello wasn’t connected. Try again, and choose Allow on Trello’s page.'
+              : 'Keep your quests on a private Trello board, so they’re backed up and shared between your devices. Sample quests you haven’t edited will be removed.'}
         </Text>
-        <Button label="Connect Trello" tone="solid" onPress={trello.connect} style={styles.start} />
+        <Button
+          label={status === 'signedOut' ? 'Reconnect Trello' : 'Connect Trello'}
+          tone="solid"
+          onPress={trello.connect}
+          style={styles.start}
+        />
       </View>
     );
   }
