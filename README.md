@@ -28,8 +28,15 @@ Every push to `main` builds the website and publishes it to GitHub Pages (`.gith
 This needs Settings > Pages > Source set to **GitHub Actions** once.
 `experiments.baseUrl` in `app.json` must match the repository name.
 
-## Data
+## Trello
 
-Quests are saved on the device for now. Trello sync comes later.
+Quests are saved on the device, and on a private Trello board once connected in Settings.
+
+- `src/trello/auth.ts` – login. The token stays in the browser.
+- `src/trello/sync.ts` – reads the board and writes back differences
+- `src/trello/merge.ts` – combines changes from both sides
+
+The app needs a Trello API key when it is built. GitHub Actions takes it from the repository secret `TRELLO_API_KEY`.
+To run locally, copy `.env.example` to `.env` and add the key. Its Trello settings must allow the site's address.
 
 Never commit credentials. `.env` files are ignored by git.

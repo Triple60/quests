@@ -6,14 +6,16 @@ import { Notices } from '@/components/Hud';
 import { Glyph } from '@/components/Icons';
 import { Screen } from '@/components/Screen';
 import { allShortcuts, is, Keys, ShortcutBar } from '@/components/Shortcuts';
+import { TrelloSettings } from '@/components/TrelloSettings';
 import { Button, IconButton, Panel } from '@/components/ui';
 import { useQuests } from '@/quests/store';
 import { color, font, WIDE } from '@/theme';
 
-type Page = 'abandoned' | 'shortcuts';
+type Page = 'abandoned' | 'trello' | 'shortcuts';
 
 const pages: { view: Page; label: string }[] = [
   { view: 'abandoned', label: 'Abandoned quests' },
+  { view: 'trello', label: 'Trello' },
   { view: 'shortcuts', label: 'Keyboard shortcuts' },
 ];
 
@@ -24,16 +26,17 @@ export default function Settings() {
   const wide = useWindowDimensions().width >= WIDE;
   const focused = useIsFocused();
   const { abandoned = [], notice, undo } = useQuests();
-  const [view, setView] = useState<Page>(params.view === 'shortcuts' ? 'shortcuts' : 'abandoned');
-  // Phones have no keyboard to list shortcuts for.
-  const shown = wide ? view : 'abandoned';
+  const [view, setView] = useState<Page>(pages.some((p) => p.view === params.view) ? params.view! : 'abandoned');
+  const step = (by: number) => {
+    const next = pages[pages.findIndex((p) => p.view === view) + by];
+    return next && (() => setView(next.view));
+  };
 
   const keyboard = [
     {
       keys: ['↑', '↓'],
       label: 'Select',
-      on: (key: string) =>
-        key === 'ArrowUp' ? () => setView('abandoned') : key === 'ArrowDown' ? () => setView('shortcuts') : undefined,
+      on: (key: string) => (key === 'ArrowUp' ? step(-1) : key === 'ArrowDown' ? step(1) : undefined),
     },
     ...(notice ? [{ keys: ['Z'], label: 'Undo', on: is('z', undo) }] : []),
     { keys: ['Esc'], label: 'Back to quests', on: is('escape', back) },
@@ -72,12 +75,26 @@ export default function Settings() {
         )}
         <Panel style={styles.main}>
           <ScrollView contentContainerStyle={[styles.content, !wide && { padding: 20 }]}>
-            {shown === 'abandoned' ? <Abandoned /> : <AllShortcuts />}
+            {/* Phones show everything on one page, and have no keyboard to list shortcuts for. */}
+            {(!wide || view === 'trello') && <Trello />}
+            {(!wide || view === 'abandoned') && <Abandoned />}
+            {wide && view === 'shortcuts' && <AllShortcuts />}
           </ScrollView>
         </Panel>
       </View>
       <Notices />
     </Screen>
+  );
+}
+
+function Trello() {
+  return (
+    <View>
+      <Text role="heading" aria-level={2} style={styles.title}>
+        Trello
+      </Text>
+      <TrelloSettings />
+    </View>
   );
 }
 
@@ -148,7 +165,7 @@ const styles = StyleSheet.create({
   itemOn: { backgroundColor: color.text },
   itemText: { flex: 1, fontFamily: font.title, fontSize: 23, lineHeight: 26, color: color.text },
   count: { fontFamily: font.medium, fontSize: 16, color: color.muted },
-  content: { padding: 36 },
+  content: { padding: 36, gap: 36 },
   title: { fontFamily: font.title, fontSize: 34, lineHeight: 40, color: color.text, marginBottom: 12 },
   body: { fontFamily: font.body, fontSize: 18, lineHeight: 25, color: color.text },
   row: {

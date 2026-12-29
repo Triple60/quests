@@ -1,3 +1,5 @@
+import { applyDoc, Doc, merge, toDoc } from '@/trello/merge';
+
 import { Comment, newId, Objective, otherKind, Quest, QuestKind, QuestState } from './types';
 
 export type Action =
@@ -22,6 +24,8 @@ export type Action =
   | { type: 'restore'; id: string; index?: number; track?: boolean }
   | { type: 'track'; id: string | null }
   | { type: 'hideCompleted'; hide: boolean }
+  /** Trello went from `before` to `after` while the user may have carried on. */
+  | { type: 'synced'; before: Doc; after: Doc }
   | { type: 'removeSamples' };
 
 const update = (state: QuestState, id: string, change: (q: Quest) => Partial<Quest>): QuestState => ({
@@ -144,6 +148,8 @@ export function reducer(state: QuestState, action: Action): QuestState {
     }
     case 'track':
       return { ...state, trackedId: action.id };
+    case 'synced':
+      return applyDoc(state, merge(action.before, toDoc(state), action.after));
     case 'hideCompleted':
       return { ...state, hideCompleted: action.hide };
     case 'removeSamples':

@@ -1,7 +1,7 @@
 {
   "name": "quests",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "dependencies": {
     "@expo-google-fonts/alegreya-sans": "^0.4.2",
     "@expo-google-fonts/grenze": "^0.4.2",

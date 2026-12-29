@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Landscape } from '@/components/Landscape';
 import { QuestProvider, useQuests } from '@/quests/store';
 import { color } from '@/theme';
+import { TrelloProvider } from '@/trello/TrelloProvider';
 
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: color.ground } };
 
@@ -23,10 +24,12 @@ export default function RootLayout() {
   });
   return (
     <QuestProvider>
-      <ThemeProvider value={theme}>
-        <StatusBar style="light" />
-        <Screens fontsReady={loaded || !!error} />
-      </ThemeProvider>
+      <TrelloProvider>
+        <ThemeProvider value={theme}>
+          <StatusBar style="light" />
+          <Screens fontsReady={loaded || !!error} />
+        </ThemeProvider>
+      </TrelloProvider>
     </QuestProvider>
   );
 }

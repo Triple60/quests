@@ -1,8 +1,10 @@
+import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useQuests } from '@/quests/store';
 import { nextObjective, Quest } from '@/quests/types';
 import { color, font } from '@/theme';
+import { useTrello } from '@/trello/TrelloProvider';
 
 import { Glyph, Lantern } from './Icons';
 import { Button, IconButton, Panel } from './ui';
@@ -10,8 +12,27 @@ import { Button, IconButton, Panel } from './ui';
 /** Undo and save problems. */
 export function Notices() {
   const { notice, undo, dismissNotice, saveFailed } = useQuests();
+  const { status } = useTrello();
+  const onSettings = usePathname().endsWith('/settings');
+  const attention =
+    status === 'signedOut'
+      ? 'Trello has signed Quests out, so changes aren’t syncing.'
+      : status === 'lost'
+        ? 'Quests can’t open its Trello board, so changes aren’t syncing.'
+        : status === 'refused'
+          ? 'Trello turned down some changes.'
+          : null;
+
   return (
     <>
+      {attention && !onSettings && (
+        <Panel style={styles.bar}>
+          <Text role="status" style={styles.message}>
+            {attention}
+          </Text>
+          <Button label="Details" onPress={() => router.push({ pathname: '/settings', params: { view: 'trello' } })} />
+        </Panel>
+      )}
       {saveFailed && (
         <Panel style={styles.bar}>
           <Text role="alert" style={[styles.message, { color: color.danger }]}>

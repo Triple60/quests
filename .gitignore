@@ -43,3 +43,4 @@ yarn-error.*
 # credentials and local settings
 .env
 .env.*
+!.env.example
