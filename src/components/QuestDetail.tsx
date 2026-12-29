@@ -1,18 +1,20 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useQuests } from '@/quests/store';
 import { nextObjective, Quest } from '@/quests/types';
 import { color, font } from '@/theme';
 
+import { Comments } from './Comments';
 import { Glyph, Lantern, TabIcon } from './Icons';
 import { InlineEdit } from './InlineEdit';
-import { Notes } from './Notes';
 import { Reveal, Revealed } from './Reveal';
 import { Trail } from './Trail';
 import { Button, IconButton } from './ui';
 
 export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolean }) {
   const { trackedId, dispatch, complete, reopen, move, abandon, editing, edit, stopEditing } = useQuests();
+  const [dragging, setDragging] = useState(false);
   const tracked = trackedId === quest.id;
   const open = quest.completedAt === null;
   const finished = quest.objectives.length > 0 && !nextObjective(quest);
@@ -23,7 +25,9 @@ export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolea
       style={{ flex: 1 }}
       contentContainerStyle={[styles.content, compact && styles.compact]}
       keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets>
+      automaticallyAdjustKeyboardInsets
+      // Lets a dragged objective move without the page moving too. On web the handle scrolls the page itself.
+      scrollEnabled={!dragging || Platform.OS === 'web'}>
       <View>
         {!open && <Text style={styles.status}>Completed</Text>}
         {editing?.at === 'title' ? (
@@ -39,7 +43,7 @@ export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolea
             <Text role="heading" aria-level={2} style={[styles.title, titleSize]}>
               {quest.title}
             </Text>
-            <Revealed>
+            <Revealed style={!compact && styles.quillWide}>
               <IconButton label="Edit title" onPress={() => edit({ at: 'title' })}>
                 <Glyph name="quill" size={24} color={color.lantern} />
               </IconButton>
@@ -63,8 +67,8 @@ export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolea
         />
       </View>
 
-      <Trail quest={quest} />
-      <Notes quest={quest} />
+      <Trail quest={quest} onDragging={setDragging} />
+      <Comments quest={quest} />
 
       {editing?.at === 'abandon' ? (
         <View style={styles.finish}>
@@ -96,6 +100,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: font.title, color: color.text, flexShrink: 1 },
   titleWide: { fontSize: 46, lineHeight: 50 },
   titleCompact: { fontSize: 36, lineHeight: 40 },
+  // Lines the quill up with the middle of the capitals.
+  quillWide: { marginTop: 6 },
   titleField: { paddingVertical: 4, marginHorizontal: -13, marginVertical: -5 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   finish: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },

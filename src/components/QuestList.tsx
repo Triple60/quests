@@ -1,5 +1,4 @@
-import { ComponentRef, useEffect, useRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useQuests } from '@/quests/store';
 import { Quest, QuestKind } from '@/quests/types';
@@ -8,6 +7,7 @@ import { color, font } from '@/theme';
 import { Glyph, Lantern, TabIcon } from './Icons';
 import { InlineEdit } from './InlineEdit';
 import { Button } from './ui';
+import { useKeepInView } from './useKeepInView';
 
 const tabs: { tab: QuestKind; label: string }[] = [
   { tab: 'main', label: 'Main quests' },
@@ -45,15 +45,7 @@ function Row({ quest, on, onOpen }: { quest: Quest; on: boolean; onOpen: (quest:
   const { trackedId } = useQuests();
   const completed = !!quest.completedAt;
   const total = quest.objectives.length;
-  const ref = useRef<ComponentRef<typeof Pressable>>(null);
-  const position = `${quest.kind}${completed}`;
-
-  // Keep the open quest in view when the arrow keys or completing it move it.
-  useEffect(() => {
-    if (on && Platform.OS === 'web')
-      (ref.current as unknown as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
-  }, [on, position]);
-
+  const ref = useKeepInView(on, `${quest.kind}${completed}`);
   const second = on ? color.inkMuted : completed ? color.faded : color.muted;
   return (
     <Pressable

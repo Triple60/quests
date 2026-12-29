@@ -26,6 +26,7 @@ export const allShortcuts: { group: string; items: { keys: string[]; label: stri
     items: [
       { keys: ['↑', '↓'], label: 'Select a quest' },
       { keys: ['←', '→'], label: 'Switch between main and side quests' },
+      { keys: ['/'], label: 'Search titles, objectives and comments' },
       { keys: ['H'], label: 'Hide or show completed quests' },
       { keys: ['S'], label: 'Open settings' },
       { keys: ['?'], label: 'Show this list' },
@@ -37,7 +38,7 @@ export const allShortcuts: { group: string; items: { keys: string[]; label: stri
       { keys: ['1–9'], label: 'Check or uncheck an objective by its position' },
       { keys: ['O'], label: 'Add an objective' },
       { keys: ['E'], label: 'Edit the title' },
-      { keys: ['J'], label: 'Write in the notes' },
+      { keys: ['J'], label: 'Add a comment' },
       { keys: ['T'], label: 'Track or stop tracking' },
       { keys: ['M'], label: 'Move between main and side' },
       { keys: ['C'], label: 'Complete or reopen' },
@@ -73,13 +74,50 @@ export function useLogShortcuts(): Shortcut[] {
         { keys: ['Enter'], label: 'Add and start another' },
         { keys: ['Esc'], label: 'Done' },
       ];
-    case 'notes':
-      return [{ keys: ['Esc'], label: 'Done' }];
+    case 'newComment':
+    case 'comment':
+      return [
+        { keys: ['Enter'], label: editing.at === 'newComment' ? 'Post' : 'Save' },
+        { keys: ['Shift', 'Enter'], label: 'New line' },
+        { keys: ['Esc'], label: 'Cancel' },
+      ];
     case 'abandon':
       return [
         { keys: ['Enter'], label: 'Abandon quest', on: is('enter', () => quest && store.abandon(quest)) },
         { keys: ['Esc'], label: 'Keep quest', on: is('escape', () => edit(null)) },
       ];
+  }
+
+  if (store.search) {
+    return [
+      ...(store.results.length > 1
+        ? [
+            {
+              keys: ['↑', '↓'],
+              label: 'Select',
+              on: (key: string) =>
+                key === 'ArrowDown'
+                  ? () => store.stepResult(1)
+                  : key === 'ArrowUp'
+                    ? () => store.stepResult(-1)
+                    : undefined,
+            },
+          ]
+        : []),
+      ...(quest && store.results.length
+        ? [
+            {
+              keys: ['Enter'],
+              label: 'Open',
+              on: is('enter', () => {
+                select(quest);
+                store.setSearch(null);
+              }),
+            },
+          ]
+        : []),
+      { keys: ['Esc'], label: 'Close search', on: is('escape', () => store.setSearch(null)) },
+    ];
   }
 
   const list: Shortcut[] = [];
@@ -135,7 +173,7 @@ export function useLogShortcuts(): Shortcut[] {
         on: is('c', () => (quest.completedAt ? store.reopen(quest) : store.complete(quest))),
       },
       { quiet: true, keys: ['E'], label: 'Title', on: is('e', () => edit({ at: 'title' })) },
-      { quiet: true, keys: ['J'], label: 'Notes', on: is('j', () => edit({ at: 'notes' })) },
+      { quiet: true, keys: ['J'], label: 'Comment', on: is('j', () => edit({ at: 'newComment' })) },
       { quiet: true, keys: ['M'], label: 'Move', on: is('m', () => store.move(quest)) },
       { quiet: true, keys: ['Del'], label: 'Abandon', on: is('delete', () => edit({ at: 'abandon' })) },
     );
@@ -150,6 +188,7 @@ export function useLogShortcuts(): Shortcut[] {
   }
   if (store.notice) list.push({ keys: ['Z'], label: 'Undo', on: is('z', store.undo) });
   list.push(
+    { keys: ['/'], label: 'Search', on: is('/', () => store.setSearch({ query: '', index: 0 })) },
     { quiet: true, keys: ['S'], label: 'Settings', on: is('s', () => router.push('/settings')) },
     {
       keys: ['?'],

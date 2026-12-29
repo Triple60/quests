@@ -1,15 +1,19 @@
-import { newId, Objective, otherKind, Quest, QuestKind, QuestState } from './types';
+import { Comment, newId, Objective, otherKind, Quest, QuestKind, QuestState } from './types';
 
 export type Action =
   | { type: 'replace'; state: QuestState }
   | { type: 'add'; id: string; kind: QuestKind; title: string }
   | { type: 'rename'; id: string; title: string }
-  | { type: 'notes'; id: string; notes: string }
+  | { type: 'addComment'; id: string; text: string }
+  | { type: 'editComment'; id: string; commentId: string; text: string }
+  | { type: 'removeComment'; id: string; commentId: string }
+  | { type: 'restoreComment'; id: string; comment: Comment; index: number }
   | { type: 'move'; id: string }
   | { type: 'addObjective'; id: string; text: string }
   | { type: 'editObjective'; id: string; objectiveId: string; text: string }
   | { type: 'toggleObjective'; id: string; objectiveId: string }
   | { type: 'shiftObjective'; id: string; objectiveId: string; by: 1 | -1 }
+  | { type: 'placeObjective'; id: string; objectiveId: string; index: number }
   | { type: 'removeObjective'; id: string; objectiveId: string }
   | { type: 'restoreObjective'; id: string; objective: Objective; index: number }
   | { type: 'complete'; id: string }
@@ -45,7 +49,7 @@ export function reducer(state: QuestState, action: Action): QuestState {
         id: action.id,
         kind: action.kind,
         title: action.title,
-        notes: '',
+        comments: [],
         objectives: [],
         completedAt: null,
         createdAt: new Date().toISOString(),
@@ -54,8 +58,22 @@ export function reducer(state: QuestState, action: Action): QuestState {
     }
     case 'rename':
       return update(state, action.id, () => ({ title: action.title, ...own }));
-    case 'notes':
-      return update(state, action.id, () => ({ notes: action.notes, ...own }));
+    case 'addComment':
+      return update(state, action.id, (q) => ({
+        comments: [...q.comments, { id: newId(), text: action.text, createdAt: new Date().toISOString() }],
+        ...own,
+      }));
+    case 'editComment':
+      return update(state, action.id, (q) => ({
+        comments: q.comments.map((c) =>
+          c.id === action.commentId ? { ...c, text: action.text, editedAt: new Date().toISOString() } : c,
+        ),
+        ...own,
+      }));
+    case 'removeComment':
+      return update(state, action.id, (q) => ({ comments: q.comments.filter((c) => c.id !== action.commentId) }));
+    case 'restoreComment':
+      return update(state, action.id, (q) => ({ comments: inserted(q.comments, action.index, action.comment) }));
     case 'move':
       return update(state, action.id, (q) => ({ kind: otherKind(q.kind) }));
     case 'addObjective':
@@ -80,6 +98,18 @@ export function reducer(state: QuestState, action: Action): QuestState {
         const objectives = [...q.objectives];
         [objectives[to], objectives[i]] = [objectives[i], objectives[to]];
         return { objectives };
+      });
+    case 'placeObjective':
+      return update(state, action.id, (q) => {
+        const objective = q.objectives.find((o) => o.id === action.objectiveId);
+        if (!objective) return {};
+        return {
+          objectives: inserted(
+            q.objectives.filter((o) => o !== objective),
+            action.index,
+            objective,
+          ),
+        };
       });
     case 'removeObjective':
       return update(state, action.id, (q) => ({

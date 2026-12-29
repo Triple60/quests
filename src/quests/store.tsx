@@ -3,14 +3,19 @@ import { Platform } from 'react-native';
 
 import { Action, reducer } from './reducer';
 import { sampleState } from './sample';
+import { Result, searchQuests } from './search';
 import { load, parseState, save, STORAGE_KEY } from './storage';
-import { newId, Objective, otherKind, Quest, QuestKind, QuestState } from './types';
+import { Comment, newId, Objective, otherKind, Quest, QuestKind, QuestState } from './types';
 
 type Notice = { message: string; undo: Action } | null;
 
 /** The one thing being typed in or confirmed, if any. */
 export type Editing =
-  { at: 'newQuest' | 'title' | 'newObjective' | 'notes' | 'abandon' } | { at: 'objective'; id: string } | null;
+  | { at: 'newQuest' | 'title' | 'newObjective' | 'newComment' | 'abandon' }
+  | { at: 'objective' | 'comment'; id: string }
+  | null;
+
+type Search = { query: string; index: number } | null;
 
 type Store = QuestState & {
   ready: boolean;
@@ -25,6 +30,12 @@ type Store = QuestState & {
   selected: Quest | undefined;
   select: (quest: Quest) => void;
 
+  /** Set while searching. Moving through results previews them. */
+  search: Search;
+  setSearch: (search: Search) => void;
+  results: Result[];
+  stepResult: (by: 1 | -1) => void;
+
   editing: Editing;
   edit: (editing: Editing) => void;
   /** Stops editing, unless something else is already being edited. */
@@ -37,6 +48,7 @@ type Store = QuestState & {
   abandon: (quest: Quest) => void;
   restore: (quest: Quest) => void;
   removeObjective: (quest: Quest, objective: Objective) => void;
+  removeComment: (quest: Quest, comment: Comment) => void;
 
   notice: Notice;
   undo: () => void;
@@ -52,6 +64,7 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
   const [tab, setTab] = useState<QuestKind>('main');
   const [selectedIds, setSelectedIds] = useState<Partial<Record<QuestKind, string>>>({});
   const [editing, setEditing] = useState<Editing>(null);
+  const [search, setSearch] = useState<Search>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const lastSaved = useRef<QuestState | null>(null);
 
@@ -106,7 +119,12 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
     return { visible: [...open, ...shown], completedCount: completed.length };
   }, [state, tab, selectedId]);
 
-  const selected = visible.find((q) => q.id === selectedId) ?? visible[0];
+  const query = search?.query ?? '';
+  const results = useMemo(() => searchQuests(state.quests, query), [state.quests, query]);
+  const selected =
+    results[Math.min(search?.index ?? 0, results.length - 1)]?.quest ??
+    visible.find((q) => q.id === selectedId) ??
+    visible[0];
   const remember = (kind: QuestKind, id: string) => setSelectedIds((all) => ({ ...all, [kind]: id }));
 
   const value: Store = {
@@ -127,15 +145,22 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
       remember(quest.kind, quest.id);
       setEditing(null);
     },
+    search,
+    setSearch: (next) => {
+      setSearch(next);
+      setEditing(null);
+    },
+    results,
+    stepResult: (by) =>
+      search && setSearch({ ...search, index: Math.max(0, Math.min(results.length - 1, search.index + by)) }),
     editing,
     edit: setEditing,
-    stopEditing: (at, id) =>
-      setEditing((now) => (now?.at === at && (now.at !== 'objective' || now.id === id) ? null : now)),
+    stopEditing: (at, id) => setEditing((now) => (now?.at === at && (!('id' in now) || now.id === id) ? null : now)),
     add: (title) => {
       const id = newId();
       dispatch({ type: 'add', id, kind: tab, title });
       remember(tab, id);
-      return { id, title, kind: tab, notes: '', objectives: [], completedAt: null, createdAt: '' };
+      return { id, title, kind: tab, comments: [], objectives: [], completedAt: null, createdAt: '' };
     },
     complete: (quest) => {
       remember(quest.kind, quest.id);
@@ -181,6 +206,14 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
       });
       setEditing(null);
       dispatch({ type: 'removeObjective', id: quest.id, objectiveId: objective.id });
+    },
+    removeComment: (quest, comment) => {
+      setNotice({
+        message: 'Comment deleted',
+        undo: { type: 'restoreComment', id: quest.id, comment, index: quest.comments.indexOf(comment) },
+      });
+      setEditing(null);
+      dispatch({ type: 'removeComment', id: quest.id, commentId: comment.id });
     },
     notice,
     undo: () => {

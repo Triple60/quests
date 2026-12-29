@@ -70,7 +70,7 @@ export function Hud({ onOpen }: { onOpen: (quest: Quest) => void }) {
             )}
           </>
         ) : (
-          <Text style={[styles.next, { flex: 1 }]}>No quest tracked. Open one and choose Track quest.</Text>
+          <Text style={[styles.next, { flex: 1 }]}>No quest tracked</Text>
         )}
       </Panel>
     </View>

@@ -10,14 +10,24 @@ type ButtonProps = {
   tone?: 'solid' | 'quiet' | 'danger' | 'plain';
   style?: StyleProp<ViewStyle>;
   'aria-label'?: string;
+  keepFocus?: boolean;
 };
 
-export function Button({ label, 'aria-label': ariaLabel, onPress, icon, tone = 'quiet', style }: ButtonProps) {
+export function Button({
+  label,
+  'aria-label': ariaLabel,
+  onPress,
+  icon,
+  tone = 'quiet',
+  style,
+  keepFocus,
+}: ButtonProps) {
   return (
     <Pressable
       role="button"
       aria-label={ariaLabel}
       onPress={onPress}
+      {...(keepFocus && holdFocus)}
       style={({ pressed }) => [
         styles.button,
         tone === 'solid' && styles.solid,

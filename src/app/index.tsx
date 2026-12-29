@@ -5,6 +5,7 @@ import { Hud } from '@/components/Hud';
 import { Glyph } from '@/components/Icons';
 import { QuestDetail } from '@/components/QuestDetail';
 import { QuestList, Tabs } from '@/components/QuestList';
+import { Search } from '@/components/Search';
 import { Screen } from '@/components/Screen';
 import { ShortcutBar, useLogShortcuts } from '@/components/Shortcuts';
 import { IconButton, Panel } from '@/components/ui';
@@ -15,12 +16,14 @@ import { color, font, WIDE } from '@/theme';
 export default function Log() {
   const wide = useWindowDimensions().width >= WIDE;
   const focused = useIsFocused();
-  const { selected, select } = useQuests();
+  const { selected, select, search, setSearch } = useQuests();
   const shortcuts = useLogShortcuts();
 
   const open = (quest: Quest) => {
     select(quest);
-    if (!wide) router.push({ pathname: '/quest', params: { id: quest.id } });
+    // On phones, going back returns to the results.
+    if (wide) setSearch(null);
+    else router.push({ pathname: '/quest', params: { id: quest.id } });
   };
 
   return (
@@ -29,14 +32,27 @@ export default function Log() {
         <Text role="heading" aria-level={1} style={[styles.name, wide && { fontSize: 44, lineHeight: 50 }]}>
           Quests
         </Text>
-        <IconButton label="Settings" onPress={() => router.push('/settings')}>
-          <Glyph name="gear" size={24} color={color.text} />
-        </IconButton>
+        <View style={{ flexDirection: 'row' }}>
+          <IconButton
+            label={search ? 'Close search' : 'Search'}
+            onPress={() => setSearch(search ? null : { query: '', index: 0 })}>
+            <Glyph name="search" size={24} color={color.text} />
+          </IconButton>
+          <IconButton label="Settings" onPress={() => router.push('/settings')}>
+            <Glyph name="gear" size={24} color={color.text} />
+          </IconButton>
+        </View>
       </View>
       <View style={styles.panes}>
         <Panel style={wide ? styles.side : styles.fill}>
-          <Tabs />
-          <QuestList highlight={wide} onOpen={open} />
+          {search ? (
+            <Search highlight={wide} onOpen={open} />
+          ) : (
+            <>
+              <Tabs />
+              <QuestList highlight={wide} onOpen={open} />
+            </>
+          )}
         </Panel>
         {wide && (
           <Panel style={styles.fill}>

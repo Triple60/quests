@@ -10,12 +10,16 @@ const quest = (
   id: `sample-${id}`,
   kind,
   title,
-  notes: '',
+  comments: [],
   objectives: objectives.map(([text, done], i) => ({ id: `sample-${id}-${i}`, text, done })),
   completedAt: null,
   createdAt: '2026-12-29T00:00:00.000Z',
   sample: true,
   ...extra,
+});
+
+const comment = (id: string, text: string) => ({
+  comments: [{ id: `sample-${id}`, text, createdAt: '2026-12-29T17:00:00.000Z' }],
 });
 
 const finished = { completedAt: '2026-12-29T00:00:00.000Z' };
@@ -35,7 +39,7 @@ export const sampleState: QuestState = {
         ['Open it on the iPhone', false],
         ['Connect it to Trello', false],
       ],
-      { notes: 'Widget idea: show only the tracked quest and its next objective.' },
+      comment('widget', 'Widget idea: show only the tracked quest and its next objective.'),
     ),
     quest(
       'trip',
@@ -47,7 +51,7 @@ export const sampleState: QuestState = {
         ['Book somewhere to stay', false],
         ['Work out how to get there', false],
       ],
-      { notes: 'A week away with no laptop. Booking early keeps it cheap and makes it real.' },
+      comment('laptop', 'A week away with no laptop. Booking early keeps it cheap and makes it real.'),
     ),
     quest('money', 'main', 'Get finances in order', [
       ['Gather statements from every account', false],

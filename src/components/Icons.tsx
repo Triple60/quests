@@ -44,6 +44,8 @@ const glyphs = {
   down: 'M6 9.500l6 6 6-6',
   close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
+  search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 1 0 0-13M15.300 15.300L20.500 20.500',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   quill:
     'M3.500 21C6.500 15.500 10.500 11 15.500 8M6.300 16.600C5.500 9 11 3.200 21 3c-.3 3-1.200 5.500-2.700 7.500l-3 .3 1.200 1.700c-2.600 2.800-6 4.200-10.200 4.100',
   gear: 'M10.3 5.6L10.4 2.7L13.6 2.7L13.7 5.6L15.3 6.3L17.4 4.3L19.7 6.6L17.7 8.7L18.4 10.3L21.3 10.4L21.3 13.6L18.4 13.7L17.7 15.3L19.7 17.4L17.4 19.7L15.3 17.7L13.7 18.4L13.6 21.3L10.4 21.3L10.3 18.4L8.7 17.7L6.6 19.7L4.3 17.4L6.3 15.3L5.6 13.7L2.7 13.6L2.7 10.4L5.6 10.3L6.3 8.7L4.3 6.6L6.6 4.3L8.7 6.3zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
@@ -53,7 +55,12 @@ const glyphs = {
 export function Glyph({ name, size = 20, color }: IconProps & { name: keyof typeof glyphs }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path {...line} strokeWidth={name === 'quill' || name === 'gear' ? 1.7 : 2.2} stroke={color} d={glyphs[name]} />
+      <Path
+        {...line}
+        strokeWidth={name === 'grip' ? 3 : name === 'quill' || name === 'gear' ? 1.7 : 2.2}
+        stroke={color}
+        d={glyphs[name]}
+      />
     </Svg>
   );
 }

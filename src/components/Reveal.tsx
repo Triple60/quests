@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useContext, useState } from 'react';
-import { Platform, View, ViewProps, ViewStyle } from 'react-native';
+import { Platform, StyleProp, View, ViewProps, ViewStyle } from 'react-native';
 
 const Shown = createContext(true);
 
@@ -7,8 +7,8 @@ const Shown = createContext(true);
 export const canHover = () =>
   Platform.OS === 'web' && typeof window !== 'undefined' && matchMedia('(hover: hover)').matches;
 
-/** Shows its <Revealed> controls while hovered or focused by keyboard. */
-export function Reveal({ children, ...props }: ViewProps & { children: ReactNode }) {
+/** Shows its <Revealed> controls while hovered or focused by keyboard, unless `shown` decides. */
+export function Reveal({ children, shown, ...props }: ViewProps & { children: ReactNode; shown?: boolean }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const web = {
@@ -18,7 +18,7 @@ export function Reveal({ children, ...props }: ViewProps & { children: ReactNode
     onBlur: () => setFocused(false),
   };
   return (
-    <Shown.Provider value={hovered || focused}>
+    <Shown.Provider value={shown ?? (hovered || focused)}>
       <View {...props} {...((Platform.OS === 'web' ? web : {}) as object)}>
         {children}
       </View>
@@ -29,9 +29,9 @@ export function Reveal({ children, ...props }: ViewProps & { children: ReactNode
 const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Fades and slides in from the left. Hidden by opacity rather than removed, so Tab can still reach it. */
-export function Revealed({ children }: { children: ReactNode }) {
+export function Revealed({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const shown = useContext(Shown);
-  if (!canHover()) return <View style={{ opacity: 0.55 }}>{children}</View>;
+  if (!canHover()) return <View style={[{ opacity: 0.55 }, style]}>{children}</View>;
 
   const slide = !shown && !lessMotion() ? -12 : 0;
   const transition = {
@@ -39,5 +39,7 @@ export function Revealed({ children }: { children: ReactNode }) {
     transitionDuration: '180ms',
     transitionTimingFunction: 'ease-out',
   } as ViewStyle;
-  return <View style={[{ opacity: Number(shown), transform: [{ translateX: slide }] }, transition]}>{children}</View>;
+  return (
+    <View style={[{ opacity: Number(shown), transform: [{ translateX: slide }] }, transition, style]}>{children}</View>
+  );
 }

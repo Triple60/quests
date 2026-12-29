@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { Quest, QuestState } from './types';
+import { Comment, Quest, QuestState } from './types';
 
 /**
  * The only place that knows where quests are kept.
@@ -8,17 +8,20 @@ import { Quest, QuestState } from './types';
  */
 export const STORAGE_KEY = 'quests/v1';
 
-/** The first version had separate region and story fields. Fold them into the notes. */
-function upgrade({ region, story, ...quest }: Quest & { region?: string; story?: string }): Quest {
-  const kept = [quest.sample ? '' : region, story, quest.notes].filter(Boolean);
-  return { ...quest, notes: kept.join('\n\n') };
+type OldQuest = Omit<Quest, 'comments'> & { comments?: Comment[]; notes?: string; region?: string; story?: string };
+
+/** Earlier versions had notes, and before that region and story. Keep their text as a comment. */
+function upgrade({ region, story, notes, ...quest }: OldQuest): Quest {
+  if (quest.comments) return { ...quest, comments: quest.comments };
+  const text = [quest.sample ? '' : region, story, notes].filter(Boolean).join('\n\n');
+  return { ...quest, comments: text ? [{ id: `${quest.id}-notes`, text, createdAt: quest.createdAt }] : [] };
 }
 
 export function parseState(raw: string): QuestState | null {
   try {
     const data = JSON.parse(raw);
     if (data?.version !== 1 || !Array.isArray(data.quests)) return null;
-    return { ...data, quests: data.quests.map(upgrade) };
+    return { ...data, quests: data.quests.map(upgrade), abandoned: (data.abandoned ?? []).map(upgrade) };
   } catch {
     return null;
   }

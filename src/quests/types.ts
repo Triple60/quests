@@ -2,15 +2,18 @@ export type QuestKind = 'main' | 'side';
 
 export type Objective = { id: string; text: string; done: boolean };
 
+export type Comment = { id: string; text: string; createdAt: string; editedAt?: string };
+
 /**
  * Shaped to map onto Trello later:
- * quest -> card, kind -> list, notes -> description, objectives -> checklist.
+ * quest -> card, kind -> list, objectives -> checklist, comments -> comments.
  */
 export type Quest = {
   id: string;
   title: string;
   kind: QuestKind;
-  notes: string;
+  /** Oldest first. */
+  comments: Comment[];
   objectives: Objective[];
   completedAt: string | null;
   createdAt: string;
