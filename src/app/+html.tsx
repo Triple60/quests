@@ -15,6 +15,7 @@ export default function Html({ children }: { children: ReactNode }) {
         <meta name="application-name" content="Quests" />
         <meta name="theme-color" content="#1F5661" />
         <ScrollViewStyleReset />
+        <style>{'* { scrollbar-width: thin; scrollbar-color: rgba(222, 235, 226, 0.35) transparent; }'}</style>
         {headNodes}
       </head>
       <body {...bodyAttributes}>
