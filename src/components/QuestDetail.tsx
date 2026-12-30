@@ -5,6 +5,7 @@ import { useQuests } from '@/quests/store';
 import { nextObjective, Quest } from '@/quests/types';
 import { color, EXTRA_WIDE, font } from '@/theme';
 
+import { About } from './About';
 import { Comments } from './Comments';
 import { Glyph, Lantern, TabIcon } from './Icons';
 import { InlineEdit } from './InlineEdit';
@@ -49,7 +50,7 @@ export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolea
       automaticallyAdjustKeyboardInsets
       // Lets a dragged objective move without the page moving too. On web the handle scrolls the page itself.
       scrollEnabled={!dragging || Platform.OS === 'web'}>
-      <View>
+      <Reveal>
         {!open && <Text style={styles.status}>Completed</Text>}
         {editing?.at === 'title' ? (
           <InlineEdit
@@ -71,7 +72,8 @@ export function QuestDetail({ quest, compact }: { quest: Quest; compact?: boolea
             </Revealed>
           </Reveal>
         )}
-      </View>
+        <About quest={quest} />
+      </Reveal>
 
       <View style={styles.actions}>
         {open && (

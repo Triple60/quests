@@ -1,6 +1,7 @@
 import { QuestKind } from '@/quests/types';
 
 import { Api, Refused, Unreachable } from './api';
+import { isReserved, nextColor, TRACKED } from './labels';
 import { Doc, DocQuest, emptyDoc, merge } from './merge';
 
 /** What we remember between syncs. */
@@ -32,6 +33,7 @@ type Checklist = { id: string; pos: number; checkItems: CheckItem[] };
 type Card = {
   id: string;
   name: string;
+  desc?: string;
   idList: string;
   idBoard: string;
   closed: boolean;
@@ -48,10 +50,10 @@ type CommentAction = {
   data: { text: string; dateLastEdited?: string; card?: { id: string } };
 };
 type Named = { id: string; name: string; closed?: boolean };
-type Board = Named & { url: string; lists: Named[]; labels: Named[] };
+type Label = Named & { color?: string | null };
+type Board = Named & { url: string; lists: Named[]; labels: Label[] };
 
 const LISTS: Record<QuestKind, string> = { main: 'Main quests', side: 'Side quests' };
-const TRACKED = 'Tracked';
 const ABOUT = 'Made by the Quests app. Each card is a quest.';
 const PAGE = 1000;
 const FRESH = 3 * 60_000;
@@ -121,7 +123,7 @@ async function getAll<T extends { id: string }>(api: Api, path: string, params: 
   }
 }
 
-/** Makes sure the lists and label exist, whatever has been done to the board. */
+/** Makes sure the lists and label exist, whatever has been done to the board. Returns the board's labels. */
 async function checkBoard(api: Api, meta: Meta) {
   let board: Board;
   try {
@@ -155,12 +157,13 @@ async function checkBoard(api: Api, meta: Meta) {
       (await api.post<Named>('/labels', { name: TRACKED, color: 'yellow', idBoard: board.id }));
     meta.trackedLabel = label.id;
   }
+  return board.labels;
 }
 
-type Remote = { doc: Doc; cards: Map<string, Card> };
+type Remote = { doc: Doc; cards: Map<string, Card>; labels: Label[] };
 
 async function pull(api: Api, meta: Meta): Promise<Remote> {
-  await checkBoard(api, meta);
+  const labels = await checkBoard(api, meta);
   const cards = await getAll<Card>(api, `/boards/${meta.boardId}/cards`, {
     filter: 'all',
     checklists: 'all',
@@ -173,6 +176,16 @@ async function pull(api: Api, meta: Meta): Promise<Remote> {
   const ours = (id: string) => here.get(id) ?? id;
   const kindOf = (card: Card) => (['main', 'side'] as const).find((kind) => meta.lists[kind] === card.idList);
 
+  const known = new Map(meta.base.quests.map((q) => [q.id, q.region]));
+  /** A card can carry several labels. The region we knew about stays, as long as its label does. */
+  const regionOf = (card: Card) => {
+    const names = labels
+      .filter((l) => card.idLabels.includes(l.id) && l.name.trim() && !isReserved(l.name))
+      .map((l) => l.name.trim());
+    const before = known.get(ours(card.id));
+    return before && names.includes(before) ? before : names[0];
+  };
+
   const found = new Map<string, Card>();
   const quests: DocQuest[] = [];
   for (const card of cards.sort(byPos)) {
@@ -184,6 +197,8 @@ async function pull(api: Api, meta: Meta): Promise<Remote> {
       id: ours(card.id),
       title: card.name,
       kind,
+      region: regionOf(card),
+      description: card.desc?.trim() || undefined,
       abandoned: card.closed,
       completedAt: card.dueComplete ? (card.dateCompleted ?? card.dateLastActivity) : null,
       createdAt: madeAt(card.id),
@@ -206,7 +221,7 @@ async function pull(api: Api, meta: Meta): Promise<Remote> {
 
   await doubtMissing(api, meta, cards, quests);
   const trackedCard = [...found].find(([, card]) => card.idLabels.includes(meta.trackedLabel) && !card.closed);
-  return { doc: { quests, trackedId: trackedCard?.[0] ?? null }, cards: found };
+  return { doc: { quests, trackedId: trackedCard?.[0] ?? null }, cards: found, labels };
 }
 
 const checkItems = (card: Card) =>
@@ -301,6 +316,7 @@ async function push(api: Api, meta: Meta, remote: Remote, goal: Doc, save: () =>
         card = await api.post<Card>('/cards', {
           idList: meta.lists[quest.kind],
           name: quest.title,
+          desc: quest.description,
           pos: 'bottom',
           dueComplete: !!quest.completedAt,
         });
@@ -309,9 +325,12 @@ async function push(api: Api, meta: Meta, remote: Remote, goal: Doc, save: () =>
       }
       await pushObjectives(card, quest, before);
       await pushComments(card, quest, before);
+      await pushRegion(card, quest, before);
 
       const changes = {
         name: before && before.title !== quest.title ? quest.title : undefined,
+        desc:
+          before && (before.description ?? '') !== (quest.description ?? '') ? (quest.description ?? '') : undefined,
         idList: before && before.kind !== quest.kind ? meta.lists[quest.kind] : undefined,
         dueComplete: before && !!before.completedAt !== !!quest.completedAt ? !!quest.completedAt : undefined,
         closed: (before?.abandoned ?? false) !== quest.abandoned ? quest.abandoned : undefined,
@@ -330,6 +349,35 @@ async function push(api: Api, meta: Meta, remote: Remote, goal: Doc, save: () =>
     await attempt(() => api.post(`/cards/${theirs(trackedId)}/idLabels`, { value: meta.trackedLabel }));
   }
   return refused;
+
+  async function pushRegion(card: Card, quest: DocQuest, before?: DocQuest) {
+    const region = quest.region ?? '';
+    const old = before?.region ?? '';
+    if (region === old) return;
+    let label = region ? named(remote.labels, region) : undefined;
+    await attempt(async () => {
+      if (region && !label) {
+        label = await api.post<Label>('/labels', {
+          name: region,
+          color: nextColor(remote.labels),
+          idBoard: meta.boardId,
+        });
+        remote.labels.push(label);
+      } else if (label && label.name !== region) {
+        // Only the capitals differ.
+        await api.put(`/labels/${label.id}`, { name: region });
+        label.name = region;
+      }
+      // The new one goes on first, so an interruption never leaves the card without either.
+      if (label && !card.idLabels?.includes(label.id)) {
+        await api.post(`/cards/${card.id}/idLabels`, { value: label.id });
+      }
+      const gone = remote.labels.filter(
+        (l) => l !== label && l.name.trim() === old && card.idLabels?.includes(l.id) && !isReserved(l.name),
+      );
+      for (const { id } of old ? gone : []) await api.delete(`/cards/${card.id}/idLabels/${id}`);
+    });
+  }
 
   async function pushObjectives(card: Card, quest: DocQuest, before?: DocQuest) {
     const lists = [...(card.checklists ?? [])].sort(byPos);

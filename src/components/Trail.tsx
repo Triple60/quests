@@ -69,6 +69,19 @@ function Shift({ quest, index }: { quest: Quest; index: number }) {
   );
 }
 
+function Delete({ quest, objective }: { quest: Quest; objective: Objective }) {
+  const { removeObjective } = useQuests();
+  return (
+    <IconButton
+      keepFocus
+      narrow
+      label={`Delete objective: ${objective.text}`}
+      onPress={() => removeObjective(quest, objective)}>
+      <Glyph name="trash" color={color.muted} />
+    </IconButton>
+  );
+}
+
 type Drag = { id: string; dy: number } | null;
 
 /** The place a row would land after being dragged by `dy`. */
@@ -87,7 +100,7 @@ const makeWay = (
 
 /** Objectives as waypoints on a trail; the next one to reach is lit. */
 export function Trail({ quest, onDragging }: { quest: Quest; onDragging: (dragging: boolean) => void }) {
-  const { dispatch, editing, edit, stopEditing, removeObjective } = useQuests();
+  const { dispatch, editing, edit, stopEditing } = useQuests();
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [drag, setDrag] = useState<Drag>(null);
   const items = quest.objectives;
@@ -178,12 +191,11 @@ export function Trail({ quest, onDragging }: { quest: Quest; onDragging: (draggi
                   initial={o.text}
                   onSave={(text) => dispatch({ type: 'editObjective', id: quest.id, objectiveId: o.id, text })}
                   onClose={() => stopEditing('objective', o.id)}
-                  style={{ flex: 1 }}
+                  // A text box won't shrink to make room for the buttons unless told to.
+                  style={{ flex: 1, minWidth: 0 }}
                 />
                 <Shift quest={quest} index={i} />
-                <IconButton keepFocus label="Remove objective" onPress={() => removeObjective(quest, o)}>
-                  <Glyph name="close" color={color.muted} />
-                </IconButton>
+                <Delete quest={quest} objective={o} />
               </>
             ) : (
               <Revealed style={{ marginTop: 2 }}>
@@ -203,6 +215,7 @@ export function Trail({ quest, onDragging }: { quest: Quest; onDragging: (draggi
                       onEnd={drop}
                     />
                   )}
+                  {canHover() && <Delete quest={quest} objective={o} />}
                 </View>
               </Revealed>
             )}

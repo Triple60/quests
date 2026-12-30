@@ -6,6 +6,10 @@ export type Action =
   | { type: 'replace'; state: QuestState }
   | { type: 'add'; id: string; kind: QuestKind; title: string }
   | { type: 'rename'; id: string; title: string }
+  /** An empty region clears it. */
+  | { type: 'setRegion'; id: string; region: string }
+  /** An empty description clears it. */
+  | { type: 'describe'; id: string; description: string }
   | { type: 'addComment'; id: string; text: string }
   | { type: 'editComment'; id: string; commentId: string; text: string }
   | { type: 'removeComment'; id: string; commentId: string }
@@ -62,6 +66,10 @@ export function reducer(state: QuestState, action: Action): QuestState {
     }
     case 'rename':
       return update(state, action.id, () => ({ title: action.title, ...own }));
+    case 'setRegion':
+      return update(state, action.id, () => ({ region: action.region || undefined, ...own }));
+    case 'describe':
+      return update(state, action.id, () => ({ description: action.description || undefined, ...own }));
     case 'addComment':
       return update(state, action.id, (q) => ({
         comments: [...q.comments, { id: newId(), text: action.text, createdAt: new Date().toISOString() }],

@@ -71,6 +71,8 @@ function mergeQuest(base: DocQuest | undefined, mine: DocQuest, theirs: DocQuest
     ...mine,
     title: pick(base?.title, mine.title, theirs.title),
     kind: pick(base?.kind, mine.kind, theirs.kind),
+    region: pick(base && (base.region ?? ''), mine.region ?? '', theirs.region ?? '') || undefined,
+    description: pick(base && (base.description ?? ''), mine.description ?? '', theirs.description ?? '') || undefined,
     abandoned: pick(base?.abandoned, mine.abandoned, theirs.abandoned),
     completedAt: completed ? (mine.completedAt ?? theirs.completedAt) : null,
     objectives: mergeList(base?.objectives ?? [], mine.objectives, theirs.objectives, (b, m, t) => ({
@@ -104,6 +106,8 @@ export function sameDoc(a: Doc, b: Doc) {
           q.id,
           q.title,
           q.kind,
+          q.region ?? '',
+          q.description ?? '',
           !!q.completedAt,
           q.abandoned,
           q.objectives.map((o) => [o.id, o.text, o.done]),

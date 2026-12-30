@@ -43,6 +43,7 @@ const glyphs = {
   up: 'M6 14.500l6-6 6 6',
   down: 'M6 9.500l6 6 6-6',
   close: 'M6 6l12 12M18 6L6 18',
+  trash: 'M4.500 6.500h15M9 6.500V4h6v2.500M6.500 6.500L7.500 20h9l1-13.500M10.200 10.500v5.500M13.800 10.500v5.500',
   plus: 'M12 5v14M5 12h14',
   search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 1 0 0-13M15.300 15.300L20.500 20.500',
   cloudGood:
@@ -64,7 +65,13 @@ export function Glyph({ name, size = 20, color }: IconProps & { name: keyof type
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
         {...line}
-        strokeWidth={name === 'grip' ? 3 : name === 'quill' || name === 'gear' || name.startsWith('cloud') ? 1.7 : 2.2}
+        strokeWidth={
+          name === 'grip'
+            ? 3
+            : name === 'quill' || name === 'trash' || name === 'gear' || name.startsWith('cloud')
+              ? 1.7
+              : 2.2
+        }
         stroke={color}
         d={glyphs[name]}
       />

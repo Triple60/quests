@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { isReserved } from '@/trello/labels';
+
 import { Action, reducer } from './reducer';
 import { sampleState } from './sample';
 import { Result, searchQuests } from './search';
@@ -11,7 +13,7 @@ type Notice = { message: string; undo: Action } | null;
 
 /** The one thing being typed in or confirmed, if any. */
 export type Editing =
-  | { at: 'newQuest' | 'title' | 'newObjective' | 'newComment' | 'abandon' }
+  | { at: 'newQuest' | 'title' | 'region' | 'description' | 'newObjective' | 'newComment' | 'abandon' }
   | { at: 'objective' | 'comment'; id: string }
   | null;
 
@@ -27,6 +29,8 @@ type Store = QuestState & {
   /** Quests in the open tab: tracked first, then open, then completed. */
   visible: Quest[];
   completedCount: number;
+  /** Every region in use, most used first. */
+  regions: string[];
   selected: Quest | undefined;
   select: (quest: Quest) => void;
 
@@ -42,6 +46,7 @@ type Store = QuestState & {
   stopEditing: (at: NonNullable<Editing>['at'], id?: string) => void;
 
   add: (title: string) => Quest;
+  setRegion: (quest: Quest, region: string) => void;
   complete: (quest: Quest) => void;
   reopen: (quest: Quest) => void;
   move: (quest: Quest) => void;
@@ -119,6 +124,14 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
     return { visible: [...open, ...shown], completedCount: completed.length };
   }, [state, tab, selectedId]);
 
+  const regions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { region } of [...state.quests, ...(state.abandoned ?? [])]) {
+      if (region) counts.set(region, (counts.get(region) ?? 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([region]) => region);
+  }, [state.quests, state.abandoned]);
+
   const query = search?.query ?? '';
   const results = useMemo(() => searchQuests(state.quests, query), [state.quests, query]);
   const selected =
@@ -139,6 +152,7 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
     },
     visible,
     completedCount,
+    regions,
     selected,
     select: (quest) => {
       setTab(quest.kind);
@@ -161,6 +175,15 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'add', id, kind: tab, title });
       remember(tab, id);
       return { id, title, kind: tab, comments: [], objectives: [], completedAt: null, createdAt: '' };
+    },
+    setRegion: (quest, text) => {
+      const region = text.replace(/\s+/g, ' ').trim();
+      if (isReserved(region)) return;
+      // "home" joins an existing "Home".
+      const same = [...state.quests, ...(state.abandoned ?? [])].find(
+        (q) => q.id !== quest.id && q.region?.toLowerCase() === region.toLowerCase(),
+      );
+      dispatch({ type: 'setRegion', id: quest.id, region: same?.region ?? region });
     },
     complete: (quest) => {
       remember(quest.kind, quest.id);
@@ -201,7 +224,7 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
     },
     removeObjective: (quest, objective) => {
       setNotice({
-        message: `Objective removed: ${objective.text}`,
+        message: `Objective deleted: ${objective.text}`,
         undo: { type: 'restoreObjective', id: quest.id, objective, index: quest.objectives.indexOf(objective) },
       });
       setEditing(null);
@@ -209,7 +232,7 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
     },
     removeComment: (quest, comment) => {
       setNotice({
-        message: 'Comment deleted',
+        message: 'Log entry deleted',
         undo: { type: 'restoreComment', id: quest.id, comment, index: quest.comments.indexOf(comment) },
       });
       setEditing(null);

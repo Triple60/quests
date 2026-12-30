@@ -54,14 +54,21 @@ function Row({ quest, on, onOpen }: { quest: Quest; on: boolean; onOpen: (quest:
       aria-current={on ? 'true' : undefined}
       onPress={() => onOpen(quest)}
       style={({ pressed }) => [styles.row, on && styles.rowOn, pressed && { opacity: 0.75 }]}>
-      <Text
-        style={[
-          styles.title,
-          completed && { color: color.faded },
-          on && { color: completed ? color.inkMuted : color.ink },
-        ]}>
-        {quest.title}
-      </Text>
+      <View style={styles.name}>
+        <Text
+          style={[
+            styles.title,
+            completed && { color: color.faded },
+            on && { color: completed ? color.inkMuted : color.ink },
+          ]}>
+          {quest.title}
+        </Text>
+        {!!quest.region && (
+          <Text numberOfLines={1} style={[styles.region, { color: second }]}>
+            {quest.region}
+          </Text>
+        )}
+      </View>
       {quest.id === trackedId && (
         <View role="img" aria-label="Tracked">
           <Lantern size={22} color={on ? color.ink : color.lantern} />
@@ -172,7 +179,9 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   rowOn: { backgroundColor: color.text },
-  title: { flex: 1, fontFamily: font.title, fontSize: 23, lineHeight: 26, color: color.text },
+  name: { flex: 1 },
+  region: { fontFamily: font.medium, fontSize: 16, lineHeight: 20 },
+  title: { fontFamily: font.title, fontSize: 23, lineHeight: 26, color: color.text },
   meta: { fontFamily: font.medium, fontSize: 16 },
   empty: { fontFamily: font.body, fontSize: 18, lineHeight: 26, color: color.muted, padding: 14 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 14, marginTop: 8 },

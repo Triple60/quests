@@ -107,7 +107,7 @@ function Abandoned() {
         Abandoned quests
       </Text>
       {abandoned.length === 0 && (
-        <Text style={styles.body}>Quests you abandon are kept here, comments and all, in case you want them back.</Text>
+        <Text style={styles.body}>Quests you abandon are kept here, log and all, in case you want them back.</Text>
       )}
       {abandoned.map((quest) => {
         const total = quest.objectives.length;

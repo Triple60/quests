@@ -2,8 +2,8 @@ import { Quest } from './types';
 
 export type Result = {
   quest: Quest;
-  /** The objective or comment that matched, when the title alone doesn't explain it. */
-  snippet?: { from: 'objective' | 'comment'; text: string };
+  /** The region, description, objective or comment that matched, when the title alone doesn't explain it. */
+  snippet?: { from: 'region' | 'description' | 'objective' | 'comment'; text: string };
 };
 
 export const words = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -20,12 +20,14 @@ function excerpt(text: string, word: string) {
   return `${start > 0 ? '…' : ''}${line.slice(start, end).trimEnd()}${end < line.length ? '…' : ''}`;
 }
 
-/** Every word must appear somewhere in the quest: title, objectives or comments. */
+/** Every word must appear somewhere in the quest: title, region, description, objectives or comments. */
 export function searchQuests(quests: Quest[], query: string): Result[] {
   const wanted = words(query);
   if (!wanted.length) return [];
   const results = quests.flatMap((quest): (Result & { rank: number })[] => {
     const parts = [
+      ...(quest.region ? [{ from: 'region' as const, text: quest.region }] : []),
+      ...(quest.description ? [{ from: 'description' as const, text: quest.description }] : []),
       ...quest.objectives.map((o) => ({ from: 'objective' as const, text: o.text })),
       ...quest.comments.map((c) => ({ from: 'comment' as const, text: c.text })),
     ];

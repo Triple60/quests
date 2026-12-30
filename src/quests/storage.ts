@@ -8,13 +8,16 @@ import { Comment, Quest, QuestState } from './types';
  */
 export const STORAGE_KEY = 'quests/v1';
 
-type OldQuest = Omit<Quest, 'comments'> & { comments?: Comment[]; notes?: string; region?: string; story?: string };
+type OldQuest = Omit<Quest, 'comments'> & { comments?: Comment[]; notes?: string; story?: string };
 
-/** Earlier versions had notes, and before that region and story. Keep their text as a comment. */
-function upgrade({ region, story, notes, ...quest }: OldQuest): Quest {
+/** Earlier versions had notes, now comments, and a story, now the description. */
+function upgrade({ story, notes, ...quest }: OldQuest): Quest {
   if (quest.comments) return { ...quest, comments: quest.comments };
-  const text = [quest.sample ? '' : region, story, notes].filter(Boolean).join('\n\n');
-  return { ...quest, comments: text ? [{ id: `${quest.id}-notes`, text, createdAt: quest.createdAt }] : [] };
+  return {
+    ...quest,
+    description: story || undefined,
+    comments: notes ? [{ id: `${quest.id}-notes`, text: notes, createdAt: quest.createdAt }] : [],
+  };
 }
 
 export function parseState(raw: string): QuestState | null {

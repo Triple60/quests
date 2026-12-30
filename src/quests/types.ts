@@ -6,12 +6,17 @@ export type Comment = { id: string; text: string; createdAt: string; editedAt?: 
 
 /**
  * Shaped to map onto Trello later:
- * quest -> card, kind -> list, objectives -> checklist, comments -> comments.
+ * quest -> card, kind -> list, region -> label, description -> description,
+ * objectives -> checklist, comments -> comments.
+ * On screen, a quest's comments are called its log.
  */
 export type Quest = {
   id: string;
   title: string;
   kind: QuestKind;
+  /** The part of life it belongs to, like Home or Work. */
+  region?: string;
+  description?: string;
   /** Oldest first. */
   comments: Comment[];
   objectives: Objective[];

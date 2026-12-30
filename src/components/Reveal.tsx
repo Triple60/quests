@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useState } from 'react';
+import { ComponentRef, createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Platform, StyleProp, View, ViewProps, ViewStyle } from 'react-native';
 
 const Shown = createContext(true);
@@ -11,15 +11,22 @@ export const canHover = () =>
 export function Reveal({ children, shown, ...props }: ViewProps & { children: ReactNode; shown?: boolean }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const box = useRef<ComponentRef<typeof View>>(null);
+
+  // A focused control that disappears doesn't always say it lost focus.
+  useEffect(() => {
+    if (focused && !(box.current as unknown as HTMLElement | null)?.contains(document.activeElement)) setFocused(false);
+  });
+
   const web = {
     onMouseEnter: () => setHovered(true),
     onMouseLeave: () => setHovered(false),
-    onFocus: (e: { target: Element }) => setFocused(e.target.matches(':focus-visible')),
+    onFocus: (e: { target: Element }) => setFocused(e.target.matches(':focus-visible:not(input, textarea)')),
     onBlur: () => setFocused(false),
   };
   return (
     <Shown.Provider value={shown ?? (hovered || focused)}>
-      <View {...props} {...((Platform.OS === 'web' ? web : {}) as object)}>
+      <View ref={box} {...props} {...((Platform.OS === 'web' ? web : {}) as object)}>
         {children}
       </View>
     </Shown.Provider>

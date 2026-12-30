@@ -43,7 +43,7 @@ export function Search({ highlight, onOpen }: { highlight: boolean; onOpen: (que
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         {results.length === 0 && (
           <Text role="status" style={styles.empty}>
-            {query.trim() ? `Nothing matches “${query.trim()}”.` : 'Search titles, objectives and comments.'}
+            {query.trim() ? `Nothing matches “${query.trim()}”.` : 'Search everything in your quests.'}
           </Text>
         )}
         {results.map((result) => (

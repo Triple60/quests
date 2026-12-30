@@ -51,7 +51,11 @@ export const sampleState: QuestState = {
         ['Book somewhere to stay', false],
         ['Work out how to get there', false],
       ],
-      comment('laptop', 'A week away with no laptop. Booking early keeps it cheap and makes it real.'),
+      {
+        region: 'Travel',
+        description: 'A week by the sea or in the hills, before the summer crowds.',
+        ...comment('laptop', 'A week away with no laptop. Booking early keeps it cheap and makes it real.'),
+      },
     ),
     quest('money', 'main', 'Get finances in order', [
       ['Gather statements from every account', false],
@@ -67,18 +71,30 @@ export const sampleState: QuestState = {
         ['Find a desk that fits', true],
         ['Hide the cables', false],
       ],
-      finished,
+      { region: 'Home', ...finished },
     ),
-    quest('tap', 'side', 'Silence the dripping tap', [
-      ['Find out which washer it needs', true],
-      ['Buy the washer', false],
-      ['Turn off the water and swap it', false],
-    ]),
-    quest('books', 'side', 'Return the library books', [
-      ['Find the third book', false],
-      ['Drop them all off', false],
-    ]),
-    quest('knives', 'side', 'Sharpen the kitchen knives', []),
+    quest(
+      'tap',
+      'side',
+      'Silence the dripping tap',
+      [
+        ['Find out which washer it needs', true],
+        ['Buy the washer', false],
+        ['Turn off the water and swap it', false],
+      ],
+      { region: 'Home' },
+    ),
+    quest(
+      'books',
+      'side',
+      'Return the library books',
+      [
+        ['Find the third book', false],
+        ['Drop them all off', false],
+      ],
+      { region: 'Errands' },
+    ),
+    quest('knives', 'side', 'Sharpen the kitchen knives', [], { region: 'Home' }),
     quest('name', 'side', 'Name the app', [['Settle on a name', true]], finished),
   ],
 };
