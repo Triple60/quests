@@ -1,6 +1,6 @@
 // Runs the built app in a simulator and photographs its main screens. Used by iphone-check.yml.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8' });
 const wait = (seconds) => execFileSync('sleep', [String(seconds)]);
@@ -17,7 +17,12 @@ simctl('boot', phone.udid);
 simctl('bootstatus', phone.udid, '-b');
 simctl('install', phone.udid, app);
 
-const shoot = (name) => simctl('io', phone.udid, 'screenshot', `shots/${name}.png`);
+const shoot = (name) => {
+  simctl('io', phone.udid, 'screenshot', `shots/${name}.png`);
+  // A small copy in the log, for anyone who can't download the full one.
+  execFileSync('sips', ['-Z', '1100', '-s', 'format', 'jpeg', '-s', 'formatOptions', '55', `shots/${name}.png`, '--out', `/tmp/${name}.jpg`]);
+  console.log(`IMAGE ${name} ${readFileSync(`/tmp/${name}.jpg`).toString('base64')}`);
+};
 const open = (url) => simctl('openurl', phone.udid, url);
 
 simctl('launch', phone.udid, id);
@@ -29,6 +34,11 @@ shoot('2-quest');
 open('quests://settings?view=trello');
 wait(5);
 shoot('3-trello');
+simctl('terminate', phone.udid, id);
+open('quests://quest?id=sample-tap');
+wait(8);
+shoot('4-opened-from-widget');
+console.log(simctl('spawn', phone.udid, 'log', 'show', '--last', '4m', '--style', 'compact', '--predicate', 'process CONTAINS "Quests" AND eventMessage CONTAINS[c] "error" AND NOT subsystem BEGINSWITH "com.apple"').slice(-5000));
 
 // A crash leaves a report, and what the widget was given can be read back.
 writeFileSync(
