@@ -31,13 +31,7 @@ jobs:
           xcrun simctl list runtimes
       - run: npx expo prebuild -p ios
       - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild -workspace ios/Quests.xcworkspace -scheme Quests -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS=arm64 > build.log 2>&1 \
-            || { grep -n "error: " build.log | sort -u | head -20; echo ---; grep -n -B60 "nonzero exit code" build.log | cut -c1-400 | head -150; echo ---; tail -40 build.log | cut -c1-400; exit 1; }
-          tail -3 build.log
+        run: bash scripts/iphone-build.sh
       - name: Screenshots
         run: node scripts/iphone-screenshots.mjs
       - uses: actions/upload-artifact@v4
