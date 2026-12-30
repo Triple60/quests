@@ -3,13 +3,17 @@
     "name": "Quests",
     "slug": "quests",
     "scheme": "quests",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#12363D",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.triple60.quests",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "web": {
       "output": "static",
@@ -24,6 +28,35 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "backgroundColor": "#12363D"
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "expo-web-browser",
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "TrackedQuest",
+              "displayName": "Tracked quest",
+              "description": "The quest you’re tracking and its next objective.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "./src/widget/TrackedQuest.tsx"
+              },
+              "android": null
+            }
+          ]
         }
       ]
     ],

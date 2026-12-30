@@ -1,7 +1,6 @@
-import { Platform } from 'react-native';
-
 import { Credentials, send, SignedOut } from './api';
-import { CLIENT_ID, SCOPES, trelloAvailable } from './config';
+import { APP_SCHEME, CLIENT_ID, FROM_APP, SCOPES } from './config';
+import { available, inTurn, isApp, openLogin, random, read, returnAddress, sha256, write } from './device';
 
 /**
  * Trello's OAuth 2.0 login, for an app with no server and so no secret.
@@ -19,23 +18,6 @@ const DECLINED = 'quests/trello-declined';
 const TOKENS = 'https://auth.atlassian.com/oauth/token';
 /** Renew a little early, so a token can't run out mid-sync. */
 const MARGIN = 3 * 60_000;
-
-const read = (name: string) => {
-  try {
-    return globalThis.localStorage?.getItem(name) ?? null;
-  } catch {
-    return null;
-  }
-};
-
-const write = (name: string, value: string | null) => {
-  try {
-    if (value === null) localStorage.removeItem(name);
-    else localStorage.setItem(name, value);
-  } catch {
-    // Storage is off. The login then lasts as long as the page.
-  }
-};
 
 const parse = <T>(text: string | null): T | null => {
   try {
@@ -59,20 +41,6 @@ export const wasSignedOut = () => !isLoggedIn() && read(ENDED) !== null;
 /** Whether the last trip to Trello came back without a login. */
 export const wasDeclined = () => read(DECLINED) !== null;
 
-const base64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
-
-/** The registered return address. Every page of the app sits beside it. */
-const callback = () => {
-  const url = new URL('settings', location.href);
-  return url.origin + url.pathname;
-};
-
 /** Finds the id in what was pasted, if there is exactly one. */
 export function findWorkspaceId(text: string) {
   const words = text.toLowerCase().split(/[^0-9a-z]+/);
@@ -80,24 +48,25 @@ export function findWorkspaceId(text: string) {
   return ids.size === 1 ? [...ids][0] : null;
 }
 
-/** The workspace to ask for. Typed in by the user and kept in this browser, so it stays out of the code. */
+/** The workspace to ask for. Typed in by the user and kept on this device, so it stays out of the code. */
 export const workspaceId = () => read(WORKSPACE);
 
-/** Sends the browser to Trello's own login page, which comes back with a one-time code. */
-export async function connect(workspace: string) {
+/**
+ * Opens Trello's own login page, which comes back with a one-time code.
+ * Resolves to true once it has. In a browser it never does, because the page is left behind.
+ */
+export async function connect(workspace: string): Promise<boolean> {
   write(WORKSPACE, workspace);
-  // The code is useless without the verifier, which never leaves this browser until it is exchanged.
+  // The code is useless without the verifier, which never leaves this device until it is exchanged.
   const verifier = random();
-  const state = random();
-  const challenge = base64url(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))),
-  );
+  const state = (isApp ? FROM_APP : '') + random();
+  const challenge = await sha256(verifier);
   write(STARTED, JSON.stringify({ state, verifier }));
   const page = new URL('https://auth.atlassian.com/authorize');
   page.search = new URLSearchParams({
     client_id: CLIENT_ID,
     scope: SCOPES,
-    redirect_uri: callback(),
+    redirect_uri: returnAddress(),
     state,
     response_type: 'code',
     prompt: 'consent',
@@ -106,26 +75,46 @@ export async function connect(workspace: string) {
     code_challenge: challenge,
     code_challenge_method: 'S256',
   }).toString();
-  location.assign(page.href);
+  const back = await openLogin(page.href);
+  if (!back) return false;
+  accept(new URL(back));
+  return true;
 }
 
 /**
- * Picks up the code on the way back and clears it from the address bar.
- * The state shows that this browser asked for it, so a crafted link can't sign you in to someone else's Trello.
+ * Takes the code from the address we came back to.
+ * The state shows that this device asked for it, so a crafted link can't sign you in to someone else's Trello.
  */
+function accept({ searchParams }: URL) {
+  const code = searchParams.get('code');
+  const started = parse<{ state: string; verifier: string }>(read(STARTED));
+  if (!started || started.state !== searchParams.get('state')) return;
+  if (code) pending = { code, verifier: started.verifier };
+  write(STARTED, null);
+  write(DECLINED, code ? null : '1');
+}
+
+/** In a browser: picks up a login on the way back, and clears it from the address bar. */
 export function finishConnecting() {
-  if (Platform.OS !== 'web' || !trelloAvailable) return;
+  if (isApp || !available) return;
   const url = new URL(location.href);
   const state = url.searchParams.get('state');
   if (!state) return;
-  const code = url.searchParams.get('code');
-  const started = parse<{ state: string; verifier: string }>(read(STARTED));
-  if (started?.state === state) {
-    if (code) pending = { code, verifier: started.verifier };
-    write(STARTED, null);
-    write(DECLINED, code ? null : '1');
-  }
   history.replaceState(history.state, '', `${url.pathname}?view=trello`);
+  if (state.startsWith(FROM_APP)) returnToApp(url.search);
+  else accept(url);
+}
+
+/** The iPhone app logs in through this site. Its code is no use here: only the app holds the verifier. */
+function returnToApp(answer: string) {
+  const link = document.createElement('a');
+  link.href = `${APP_SCHEME}://trello${answer}`;
+  link.textContent = 'Return to Quests';
+  link.style.cssText =
+    'position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;' +
+    'background:#12363D;color:#F1F4EA;font:600 20px system-ui';
+  document.body.append(link);
+  location.replace(link.href);
 }
 
 async function askForTokens(body: Record<string, string>): Promise<Omit<Login, 'id'>> {
@@ -153,7 +142,7 @@ export async function completeLogin() {
       grant_type: 'authorization_code',
       code,
       code_verifier: verifier,
-      redirect_uri: callback(),
+      redirect_uri: returnAddress(),
     });
     write(LOGIN, JSON.stringify({ id: random(), ...tokens }));
     write(ENDED, null);
@@ -163,7 +152,7 @@ export async function completeLogin() {
   }
 }
 
-/** One renewal at a time across tabs, because a refresh token only works once. */
+/** One renewal at a time, because a refresh token only works once. */
 async function renew(old: Login): Promise<Login> {
   const work = async () => {
     const now = readLogin();
@@ -177,7 +166,7 @@ async function renew(old: Login): Promise<Login> {
     write(LOGIN, JSON.stringify(renewed));
     return renewed;
   };
-  return globalThis.navigator?.locks ? navigator.locks.request('quests-trello-login', work) : work();
+  return inTurn('quests-trello-login', work);
 }
 
 export async function credentials(rejected: boolean): Promise<Credentials> {

@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { color, font } from '@/theme';
 import { findWorkspaceId, wasDeclined, workspaceId } from '@/trello/auth';
+import { isApp, openPage } from '@/trello/device';
 import { useTrello } from '@/trello/TrelloProvider';
 
 import { Button, Field } from './ui';
@@ -52,12 +53,12 @@ function Connect({ label, onConnect }: { label: string; onConnect: (workspace: s
         </Text>
       )}
       <Text style={styles.quiet}>
-        Quests can only open boards in this workspace. The ID is saved in this browser only. To find it, log in to
-        Trello, choose Find my ID, and copy the ID next to your workspace’s name.
+        Quests can only open boards in this workspace. The ID is saved {isApp ? 'on this phone' : 'in this browser'}{' '}
+        only. To find it, log in to Trello, choose Find my ID, and copy the ID next to your workspace’s name.
       </Text>
       <View style={styles.actions}>
         <Button label={label} tone="solid" onPress={submit} />
-        <Button label="Find my ID" onPress={() => Linking.openURL(WORKSPACES)} />
+        <Button label="Find my ID" onPress={() => openPage(WORKSPACES)} />
       </View>
     </View>
   );

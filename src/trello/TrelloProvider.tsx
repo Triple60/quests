@@ -16,7 +16,7 @@ import {
   wasSignedOut,
   workspaceId,
 } from './auth';
-import { trelloAvailable } from './config';
+import { available, inTurn, online, watch } from './device';
 import { Doc, sameDoc, toDoc } from './merge';
 import { BoardLost, BoardNeeded, Meta, setUp, sync } from './sync';
 
@@ -86,12 +86,6 @@ async function loadMeta(): Promise<Meta | null> {
   }
 }
 
-/** One tab at a time, so two can't upload the same quest. */
-async function alone(work: () => Promise<void>) {
-  if (!globalThis.navigator?.locks) return work();
-  return navigator.locks.request('quests-trello', work);
-}
-
 export function TrelloProvider({ children }: { children: ReactNode }) {
   const quests = useQuests();
   const { ready, dispatch } = quests;
@@ -113,7 +107,7 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
     setOutcome(next);
     const failing = next === 'offline' || next === 'failed';
     failingSince.current = failing ? (failingSince.current ?? Date.now()) : null;
-    setStuck(failing && navigator.onLine && Date.now() - failingSince.current! >= PATIENCE);
+    setStuck(failing && (next === 'failed' || online()) && Date.now() - failingSince.current! >= PATIENCE);
   }, []);
   const [reason, setReason] = useState('');
   const [lastSynced, setLastSynced] = useState<Date | null>(null);
@@ -123,10 +117,10 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
   const again = useRef(false);
 
   const run = useCallback(async () => {
-    const login = trelloAvailable && isLoggedIn();
+    const login = available && isLoggedIn();
     if (!login) {
       setConnected(false);
-      setStatus(trelloAvailable && wasSignedOut() ? 'signedOut' : 'off');
+      setStatus(available && wasSignedOut() ? 'signedOut' : 'off');
       return;
     }
     setConnected(true);
@@ -142,7 +136,8 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
         setStatus('off');
         return;
       }
-      await alone(async () => {
+      // One tab at a time, so two can't upload the same quest.
+      await inTurn('quests-trello', async () => {
         let meta = await loadMeta();
         const otherTab = !!meta?.writer && meta.writer !== tabId;
         setStatus('syncing');
@@ -208,22 +203,9 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
 
   // On opening, on coming back, and every so often in between.
   useEffect(() => {
-    if (!ready || !trelloAvailable) return;
-    const visible = () => document.visibilityState === 'visible';
-    const wake = () => visible() && void run();
+    if (!ready || !available) return;
     void run();
-    const timer = setInterval(wake, EVERY);
-    window.addEventListener('focus', wake);
-    window.addEventListener('online', wake);
-    window.addEventListener('offline', wake);
-    document.addEventListener('visibilitychange', wake);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', wake);
-      window.removeEventListener('online', wake);
-      window.removeEventListener('offline', wake);
-      document.removeEventListener('visibilitychange', wake);
-    };
+    return watch(() => void run(), EVERY);
   }, [ready, run]);
 
   // Shortly after a change here.
@@ -234,12 +216,12 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
   }, [ready, connected, state, run]);
 
   const value: Trello = {
-    available: trelloAvailable,
+    available,
     connected,
     status: syncing ? 'syncing' : outcome,
     outcome,
     stuck,
-    health: !trelloAvailable
+    health: !available
       ? 'none'
       : outcome === 'signedOut' || outcome === 'lost' || outcome === 'boardless' || outcome === 'refused' || stuck
         ? 'trouble'
@@ -251,7 +233,9 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
     reason,
     lastSynced,
     boardUrl,
-    connect: (workspace) => void connect(workspace),
+    connect: async (workspace) => {
+      if (await connect(workspace)) void run();
+    },
     disconnect: () => {
       // What was synced is remembered, so reconnecting carries on without making copies.
       setConnected(false);

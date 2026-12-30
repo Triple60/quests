@@ -12,6 +12,7 @@ import { Landscape } from '@/components/Landscape';
 import { QuestProvider, useQuests } from '@/quests/store';
 import { color } from '@/theme';
 import { TrelloProvider } from '@/trello/TrelloProvider';
+import { useWidget } from '@/widget/useWidget';
 
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: color.ground } };
 
@@ -36,6 +37,7 @@ export default function RootLayout() {
 
 function Screens({ fontsReady }: { fontsReady: boolean }) {
   const { ready } = useQuests();
+  useWidget();
   // Quests live on the device, so there is nothing to show until they load.
   if (!ready || !fontsReady) return <Landscape />;
   return (

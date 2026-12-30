@@ -1,0 +1,47 @@
+# Builds the iPhone app for a simulator and takes screenshots. Nothing is signed or sent anywhere.
+name: Check iPhone app
+
+on:
+  push:
+    branches: [iphone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Choose the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
+      - run: npx expo prebuild -p ios
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Quests.xcworkspace -scheme Quests -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS=arm64 > build.log 2>&1 \
+            || { grep -E "error:|error |BUILD FAILED" build.log | sort -u | head -40; exit 1; }
+          tail -3 build.log
+      - name: Screenshots
+        run: node scripts/iphone-screenshots.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

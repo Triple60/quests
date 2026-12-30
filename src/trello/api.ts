@@ -57,8 +57,8 @@ export function createApi(credentials: (rejected: boolean) => Promise<Credential
       if (method === 'GET') values.forEach((value, name) => address.set(name, value));
       return send(`https://api.trello.com/1${path}?${address}`, {
         method,
-        headers,
-        body: method === 'GET' ? undefined : values,
+        headers: method === 'GET' ? headers : { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: method === 'GET' ? undefined : values.toString(),
       });
     };
 
