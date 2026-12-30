@@ -2,16 +2,65 @@ import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { color, font } from '@/theme';
-import { wasDeclined } from '@/trello/auth';
+import { findWorkspaceId, wasDeclined, workspaceId } from '@/trello/auth';
 import { useTrello } from '@/trello/TrelloProvider';
 
-import { Button } from './ui';
+import { Button, Field } from './ui';
 
 function ago(date: Date) {
   const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;
   return `at ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+/** Lists the ids and names of the workspaces you belong to, and nothing else. Needs you to be logged in to Trello. */
+const WORKSPACES = 'https://trello.com/1/members/me/organizations?fields=displayName,name';
+
+/** Trello wants to be told which workspace to open up, before it shows its login page. */
+function Connect({ label, onConnect }: { label: string; onConnect: (workspace: string) => void }) {
+  const [text, setText] = useState(() => workspaceId() ?? '');
+  const [problem, setProblem] = useState('');
+  const submit = () => {
+    const id = findWorkspaceId(text);
+    if (id) return onConnect(id);
+    setProblem(
+      text.trim()
+        ? 'That doesn’t look like one workspace ID. It’s the 24 letters and numbers after “id”.'
+        : 'Enter your workspace ID first.',
+    );
+  };
+  return (
+    <View style={styles.form}>
+      <Text style={styles.label}>Workspace ID</Text>
+      <Field
+        value={text}
+        onChangeText={(next) => {
+          setText(next);
+          setProblem('');
+        }}
+        onSubmitEditing={submit}
+        aria-label="Workspace ID"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="off"
+        spellCheck={false}
+      />
+      {!!problem && (
+        <Text role="alert" style={styles.problem}>
+          {problem}
+        </Text>
+      )}
+      <Text style={styles.quiet}>
+        Quests can only open boards in this workspace. The ID is saved in this browser only. To find it, log in to
+        Trello, choose Find my ID, and copy the ID next to your workspace’s name.
+      </Text>
+      <View style={styles.actions}>
+        <Button label={label} tone="solid" onPress={submit} />
+        <Button label="Find my ID" onPress={() => Linking.openURL(WORKSPACES)} />
+      </View>
+    </View>
+  );
 }
 
 export function TrelloSettings() {
@@ -38,12 +87,7 @@ export function TrelloSettings() {
               ? 'Trello wasn’t connected. Try again, and accept on Trello’s page.'
               : 'Keep your quests on a private Trello board, so they’re backed up and shared between your devices. Sample quests you haven’t edited will be removed.'}
         </Text>
-        <Button
-          label={status === 'signedOut' ? 'Reconnect Trello' : 'Connect Trello'}
-          tone="solid"
-          onPress={trello.connect}
-          style={styles.start}
-        />
+        <Connect label={status === 'signedOut' ? 'Reconnect Trello' : 'Connect Trello'} onConnect={trello.connect} />
       </View>
     );
   }
@@ -79,16 +123,6 @@ export function TrelloSettings() {
         />
         <Button label="Disconnect" tone="danger" onPress={trello.disconnect} />
       </View>
-      {trello.legacy && (
-        <View style={styles.switch}>
-          <Text style={styles.body}>
-            {wasDeclined() ? 'The switch didn’t go through, so nothing has changed. ' : ''}
-            This connection uses Trello’s older login, which can open all your boards. The newer one is limited to one
-            workspace. Your quests and board stay the same.
-          </Text>
-          <Button label="Switch to the newer login" tone="solid" onPress={trello.connect} style={styles.start} />
-        </View>
-      )}
       <Text style={styles.quiet}>Disconnecting stops syncing. Your quests stay here and on the board.</Text>
     </View>
   );
@@ -98,7 +132,8 @@ const styles = StyleSheet.create({
   stack: { gap: 18, maxWidth: 560 },
   body: { fontFamily: font.body, fontSize: 18, lineHeight: 26, color: color.text },
   quiet: { fontFamily: font.body, fontSize: 17, lineHeight: 24, color: color.muted },
-  switch: { gap: 14, paddingVertical: 18, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
-  start: { alignSelf: 'flex-start' },
+  form: { gap: 10 },
+  label: { fontFamily: font.bold, fontSize: 18, color: color.text },
+  problem: { fontFamily: font.body, fontSize: 17, lineHeight: 24, color: color.danger },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
 });

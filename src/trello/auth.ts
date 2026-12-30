@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 import { Credentials, send, SignedOut } from './api';
-import { CLIENT_ID, LEGACY_KEY, SCOPES, trelloAvailable } from './config';
+import { CLIENT_ID, SCOPES, trelloAvailable } from './config';
 
 /**
  * Trello's OAuth 2.0 login, for an app with no server and so no secret.
@@ -10,7 +10,7 @@ import { CLIENT_ID, LEGACY_KEY, SCOPES, trelloAvailable } from './config';
 type Login = { id: string; access: string; expires: number; refresh: string };
 
 const LOGIN = 'quests/trello-login';
-const LEGACY = 'quests/trello-token';
+const WORKSPACE = 'quests/trello-workspace';
 /** What a login in progress needs when it comes back. */
 const STARTED = 'quests/trello-started';
 const ENDED = 'quests/trello-ended';
@@ -46,17 +46,12 @@ const parse = <T>(text: string | null): T | null => {
 };
 
 const readLogin = () => parse<Login>(read(LOGIN));
-const legacyToken = () => (LEGACY_KEY ? read(LEGACY) : null);
-
 let pending: { code: string; verifier: string } | null = null;
 
-export const isLoggedIn = () => !!(pending || readLogin() || legacyToken());
+export const isLoggedIn = () => !!(pending || readLogin());
 
 /** Changes when someone disconnects or logs in again. */
-export const loginId = () => readLogin()?.id ?? legacyToken();
-
-/** The older login can open every board on the account. */
-export const usesLegacyLogin = () => !pending && !readLogin() && !!legacyToken();
+export const loginId = () => readLogin()?.id;
 
 /** Whether Trello ended the login, rather than the user. Remembered, so a reload doesn't hide it. */
 export const wasSignedOut = () => !isLoggedIn() && read(ENDED) !== null;
@@ -78,8 +73,19 @@ const callback = () => {
   return url.origin + url.pathname;
 };
 
+/** Finds the id in what was pasted, if there is exactly one. */
+export function findWorkspaceId(text: string) {
+  const words = text.toLowerCase().split(/[^0-9a-z]+/);
+  const ids = new Set(words.filter((word) => /^[0-9a-f]{24}$/.test(word)));
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
+/** The workspace to ask for. Typed in by the user and kept in this browser, so it stays out of the code. */
+export const workspaceId = () => read(WORKSPACE);
+
 /** Sends the browser to Trello's own login page, which comes back with a one-time code. */
-export async function connect() {
+export async function connect(workspace: string) {
+  write(WORKSPACE, workspace);
   // The code is useless without the verifier, which never leaves this browser until it is exchanged.
   const verifier = random();
   const state = random();
@@ -95,6 +101,8 @@ export async function connect() {
     state,
     response_type: 'code',
     prompt: 'consent',
+    // Trello limits the login to this workspace, and turns down a request that doesn't name one.
+    resource: `ari:cloud:trello::workspace/${workspace}`,
     code_challenge: challenge,
     code_challenge_method: 'S256',
   }).toString();
@@ -178,27 +186,11 @@ export async function credentials(rejected: boolean): Promise<Credentials> {
     if (rejected || login.expires - Date.now() < MARGIN) login = await renew(login);
     return { headers: { Authorization: `Bearer ${login.access}` } };
   }
-  const token = legacyToken();
-  if (token && !rejected) return { query: { key: LEGACY_KEY, token } };
   throw new SignedOut('Not logged in');
 }
 
-/** Cancels the older login, which could open every board. */
-export async function retireLegacyLogin() {
-  const token = legacyToken();
-  if (!token) return;
-  const answer = await send(
-    `https://api.trello.com/1/tokens/${token}?${new URLSearchParams({ key: LEGACY_KEY, token })}`,
-    { method: 'DELETE' },
-  );
-  // Already cancelled counts as done.
-  if (answer.ok || answer.status === 401 || answer.status === 404) write(LEGACY, null);
-}
-
-export async function forgetLogin(by: 'user' | 'trello') {
+export function forgetLogin(by: 'user' | 'trello') {
   write(LOGIN, null);
   write(DECLINED, null);
   write(ENDED, by === 'trello' ? '1' : null);
-  await retireLegacyLogin().catch(() => {});
-  write(LEGACY, null);
 }

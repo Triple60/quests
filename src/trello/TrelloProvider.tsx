@@ -13,9 +13,8 @@ import {
   forgetLogin,
   isLoggedIn,
   loginId,
-  retireLegacyLogin,
-  usesLegacyLogin,
   wasSignedOut,
+  workspaceId,
 } from './auth';
 import { trelloAvailable } from './config';
 import { Doc, sameDoc, toDoc } from './merge';
@@ -49,8 +48,6 @@ export type Health =
 type Trello = {
   available: boolean;
   connected: boolean;
-  /** Using the older login, which can open every board. */
-  legacy: boolean;
   status: Status;
   /** How the last attempt went. Unlike `status`, doesn't blink while the next one runs. */
   outcome: Exclude<Status, 'syncing'>;
@@ -59,8 +56,8 @@ type Trello = {
   health: Health;
   lastSynced: Date | null;
   boardUrl: string | null;
-  connect: () => void;
-  disconnect: () => Promise<void>;
+  connect: (workspace: string) => void;
+  disconnect: () => void;
   syncNow: () => void;
   /** Starts again with a new board, uploading everything here. */
   startOver: () => void;
@@ -104,7 +101,6 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
   latest.current = state;
 
   const [connected, setConnected] = useState(false);
-  const [legacy, setLegacy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [outcome, setOutcome] = useState<Trello['outcome']>('off');
   const [stuck, setStuck] = useState(false);
@@ -125,7 +121,6 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
 
   const run = useCallback(async () => {
     const login = trelloAvailable && isLoggedIn();
-    setLegacy(trelloAvailable && usesLegacyLogin());
     if (!login) {
       setConnected(false);
       setStatus(trelloAvailable && wasSignedOut() ? 'signedOut' : 'off');
@@ -144,7 +139,6 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
         setStatus('off');
         return;
       }
-      setLegacy(usesLegacyLogin());
       await alone(async () => {
         let meta = await loadMeta();
         const otherTab = !!meta?.writer && meta.writer !== tabId;
@@ -156,7 +150,7 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
         const api = createApi(credentials);
         const login = loginId();
         if (!meta) {
-          meta = await setUp(api);
+          meta = await setUp(api, workspaceId());
           // Examples have no place on a real board.
           dispatch({ type: 'removeSamples' });
         }
@@ -184,14 +178,11 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
         setBoardUrl(current.boardUrl);
         setLastSynced(new Date());
         setStatus(refused ? 'refused' : 'synced');
-        // The new login has proved itself, so the broad one can go.
-        if (!usesLegacyLogin()) await retireLegacyLogin().catch(() => {});
-        setLegacy(usesLegacyLogin());
       });
     } catch (error) {
       if (error instanceof Stopped) return;
       if (error instanceof SignedOut) {
-        await forgetLogin('trello');
+        forgetLogin('trello');
         setConnected(false);
         setStatus('signedOut');
       } else if (error instanceof BoardNeeded) setStatus('boardless');
@@ -240,7 +231,6 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
   const value: Trello = {
     available: trelloAvailable,
     connected,
-    legacy,
     status: syncing ? 'syncing' : outcome,
     outcome,
     stuck,
@@ -255,12 +245,12 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
             : 'off',
     lastSynced,
     boardUrl,
-    connect: () => void connect(),
-    disconnect: async () => {
+    connect: (workspace) => void connect(workspace),
+    disconnect: () => {
       // What was synced is remembered, so reconnecting carries on without making copies.
       setConnected(false);
       setStatus('off');
-      await forgetLogin('user');
+      forgetLogin('user');
     },
     syncNow: () => void run(),
     startOver: async () => {

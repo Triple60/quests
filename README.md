@@ -39,6 +39,6 @@ Quests are saved on the device, and on a private Trello board once connected in 
 Logging in uses OAuth 2.0 as a public client. The client ID in `src/trello/config.ts` isn't a secret.
 Trello only returns to callback URLs registered under OAuth 2.0 at https://trello.com/apps/admin.
 
-The repository secret `TRELLO_API_KEY` only keeps older logins going until they are replaced.
+Each login is limited to one workspace. Its ID is typed into Settings and kept in the browser, not in the code.
 
 Never commit credentials. `.env` files are ignored by git.

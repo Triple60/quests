@@ -16,7 +16,7 @@ export class Refused extends Error {
 
 type Params = Record<string, string | number | boolean | undefined>;
 
-export type Credentials = { headers?: Record<string, string>; query?: Record<string, string> };
+export type Credentials = { headers: Record<string, string> };
 
 /** Stays under Trello's limit of 100 requests in 10 seconds. */
 const GAP = 120;
@@ -52,8 +52,8 @@ export function createApi(credentials: (rejected: boolean) => Promise<Credential
     for (const [name, value] of Object.entries(params)) if (value !== undefined) values.set(name, String(value));
 
     const attempt = async (rejected: boolean) => {
-      const { headers, query } = await credentials(rejected);
-      const address = new URLSearchParams(query);
+      const { headers } = await credentials(rejected);
+      const address = new URLSearchParams();
       if (method === 'GET') values.forEach((value, name) => address.set(name, value));
       return send(`https://api.trello.com/1${path}?${address}`, {
         method,

@@ -29,8 +29,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build:web
-        env:
-          EXPO_PUBLIC_TRELLO_KEY: ${{ secrets.TRELLO_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

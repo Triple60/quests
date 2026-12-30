@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuests } from '@/quests/store';
 import { nextObjective, Quest } from '@/quests/types';
 import { color, font } from '@/theme';
+import { workspaceId } from '@/trello/auth';
 import { useTrello } from '@/trello/TrelloProvider';
 
 import { Glyph, Lantern } from './Icons';
@@ -13,6 +14,11 @@ import { Button, IconButton, Panel } from './ui';
 export function Notices() {
   const { notice, undo, dismissNotice, saveFailed } = useQuests();
   const { outcome, stuck, connect } = useTrello();
+  const reconnect = () => {
+    const workspace = workspaceId();
+    if (workspace) connect(workspace);
+    else router.push('/settings?view=trello');
+  };
   const onSettings = usePathname().endsWith('/settings');
   const attention =
     outcome === 'signedOut'
@@ -33,7 +39,7 @@ export function Notices() {
             {attention}
           </Text>
           {outcome === 'signedOut' ? (
-            <Button label="Reconnect" tone="solid" onPress={connect} />
+            <Button label="Reconnect" tone="solid" onPress={reconnect} />
           ) : (
             <Button
               label="Details"

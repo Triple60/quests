@@ -64,21 +64,8 @@ const madeAt = (id: string) => new Date(parseInt(id.slice(0, 8), 16) * 1000).toI
 const named = (list: Named[], name: string) =>
   list.find((x) => !x.closed && x.name.trim().toLowerCase() === name.toLowerCase());
 
-/** A workspace called Quests if there is one. Seeing workspaces needs a permission we don't ask for, so often unknown. */
-async function findWorkspace(api: Api) {
-  try {
-    const spaces = await api.get<(Named & { displayName: string })[]>('/members/me/organizations', {
-      fields: 'name,displayName',
-    });
-    return (spaces.find((s) => s.displayName.trim().toLowerCase() === 'quests') ?? spaces[0])?.id;
-  } catch (error) {
-    if (error instanceof Refused) return undefined;
-    throw error;
-  }
-}
-
 /** Finds the quest board, or makes one. */
-export async function setUp(api: Api): Promise<Meta> {
+export async function setUp(api: Api, workspace: string | null): Promise<Meta> {
   const boards = await api.get<(Named & { desc: string; url: string })[]>('/members/me/boards', {
     fields: 'name,closed,desc,url',
     filter: 'open',
@@ -89,7 +76,7 @@ export async function setUp(api: Api): Promise<Meta> {
       board = await api.post<{ id: string; url: string }>('/boards/', {
         name: 'Quests',
         desc: ABOUT,
-        idOrganization: await findWorkspace(api),
+        idOrganization: workspace ?? undefined,
         defaultLists: false,
         defaultLabels: false,
         prefs_permissionLevel: 'private',
