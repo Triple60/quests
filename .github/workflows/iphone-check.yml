@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -24,10 +24,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Choose the newest Xcode
+      - name: Show versions
         run: |
           ls -d /Applications/Xcode*.app
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)"
           xcodebuild -version
           xcrun simctl list runtimes
       - run: npx expo prebuild -p ios
