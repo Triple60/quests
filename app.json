@@ -59,6 +59,34 @@
           ]
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "ExpoWidgetsTarget",
+                  "bundleIdentifier": "com.triple60.quests.ExpoWidgetsTarget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.triple60.quests"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "6784389d-4c64-46cf-a0f2-4f1b0e6ddec0"
+      }
+    },
+    "owner": "triple60"
   }
 }
