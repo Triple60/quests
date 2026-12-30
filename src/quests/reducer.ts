@@ -26,6 +26,8 @@ export type Action =
   | { type: 'reopen'; id: string; track?: boolean }
   | { type: 'abandon'; id: string }
   | { type: 'restore'; id: string; index?: number; track?: boolean }
+  /** Puts these quests in this order, in the places they already take up. */
+  | { type: 'arrange'; order: string[] }
   | { type: 'track'; id: string | null }
   | { type: 'hideCompleted'; hide: boolean }
   /** Trello went from `before` to `after` while the user may have carried on. */
@@ -153,6 +155,11 @@ export function reducer(state: QuestState, action: Action): QuestState {
         quests: inserted(state.quests, action.index ?? state.quests.length, quest),
         trackedId: action.track ? quest.id : state.trackedId,
       };
+    }
+    case 'arrange': {
+      const order = action.order.flatMap((id) => state.quests.find((q) => q.id === id) ?? []);
+      const moving = new Set(order);
+      return { ...state, quests: state.quests.map((q) => (moving.has(q) ? order.shift()! : q)) };
     }
     case 'track':
       return { ...state, trackedId: action.id };

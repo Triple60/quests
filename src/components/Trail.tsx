@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useQuests } from '@/quests/store';
@@ -11,6 +10,7 @@ import { Glyph } from './Icons';
 import { InlineEdit } from './InlineEdit';
 import { canHover, Reveal, Revealed } from './Reveal';
 import { Button, IconButton } from './ui';
+import { useReorder } from './useReorder';
 
 const WIDTH = 56;
 const NODE_Y = 24;
@@ -82,69 +82,28 @@ function Delete({ quest, objective }: { quest: Quest; objective: Objective }) {
   );
 }
 
-type Drag = { id: string; dy: number } | null;
-
-/** The place a row would land after being dragged by `dy`. */
-function dropIndex(heights: number[], from: number, dy: number) {
-  if (from < 0) return from;
-  let to = from;
-  // Pass a neighbour once more than half of it has been covered.
-  for (let i = from + 1, edge = 0; i < heights.length; edge += heights[i++]) if (dy > edge + heights[i] / 2) to = i;
-  for (let i = from - 1, edge = 0; i >= 0; edge += heights[i--]) if (-dy > edge + heights[i] / 2) to = i;
-  return to;
-}
-
-const makeWay = (
-  Platform.OS === 'web' ? { transitionProperty: 'transform', transitionDuration: '140ms' } : {}
-) as ViewStyle;
-
 /** Objectives as waypoints on a trail; the next one to reach is lit. */
 export function Trail({ quest, onDragging }: { quest: Quest; onDragging: (dragging: boolean) => void }) {
   const { dispatch, editing, edit, stopEditing } = useQuests();
-  const [heights, setHeights] = useState<Record<string, number>>({});
-  const [drag, setDrag] = useState<Drag>(null);
   const items = quest.objectives;
-  const heightOf = (o: Objective) => heights[o.id] ?? 50;
-  const from = drag ? items.findIndex((o) => o.id === drag.id) : -1;
-  const to = drag ? dropIndex(items.map(heightOf), from, drag.dy) : -1;
-
-  const drop = () => {
-    if (drag && to !== from) dispatch({ type: 'placeObjective', id: quest.id, objectiveId: drag.id, index: to });
-    setDrag(null);
-    onDragging(false);
-  };
-
-  /** Where a row sits while something is being dragged past it. */
-  const offset = (i: number) => {
-    if (!drag || from < 0) return 0;
-    if (i === from) return drag.dy;
-    if (i > from && i <= to) return -heightOf(items[from]);
-    if (i < from && i >= to) return heightOf(items[from]);
-    return 0;
-  };
-
+  const { dragging, heightOf, row, handle } = useReorder(
+    items.map((o) => o.id),
+    {
+      onPlace: (objectiveId, index) => dispatch({ type: 'placeObjective', id: quest.id, objectiveId, index }),
+      onDragging,
+    },
+  );
   const next = quest.completedAt ? undefined : nextObjective(quest);
 
   return (
     <View>
       {items.map((o, i) => {
-        const height = heightOf(o);
+        const height = heightOf(o.id);
         const lit = o.id === next?.id;
         const x = nodeX(i);
         const editingThis = editing?.at === 'objective' && editing.id === o.id;
         return (
-          <Reveal
-            key={o.id}
-            onLayout={(e) => {
-              const h = e.nativeEvent.layout.height;
-              setHeights((all) => (all[o.id] === h ? all : { ...all, [o.id]: h }));
-            }}
-            shown={drag ? drag.id === o.id : undefined}
-            style={[
-              styles.row,
-              drag && { transform: [{ translateY: offset(i) }] },
-              drag && (drag.id === o.id ? styles.lifted : makeWay),
-            ]}>
+          <Reveal key={o.id} {...row(o.id)} style={[styles.row, row(o.id).style]}>
             <Pressable
               role="checkbox"
               aria-checked={o.done}
@@ -152,7 +111,7 @@ export function Trail({ quest, onDragging }: { quest: Quest; onDragging: (draggi
               onPress={() => dispatch({ type: 'toggleObjective', id: quest.id, objectiveId: o.id })}
               style={({ pressed }) => [styles.check, !editingThis && styles.checkFill, pressed && { opacity: 0.7 }]}>
               <Svg width={WIDTH} height={height} style={styles.path}>
-                {!drag && (
+                {!dragging && (
                   <Segment
                     index={i}
                     last={i === items.length - 1}
@@ -205,16 +164,7 @@ export function Trail({ quest, onDragging }: { quest: Quest; onDragging: (draggi
                   </IconButton>
                   {/* On touch screens these would crowd the text, so they wait for editing. */}
                   {canHover() && <Shift quest={quest} index={i} />}
-                  {items.length > 1 && (
-                    <DragHandle
-                      onStart={() => {
-                        setDrag({ id: o.id, dy: 0 });
-                        onDragging(true);
-                      }}
-                      onMove={(dy) => setDrag({ id: o.id, dy })}
-                      onEnd={drop}
-                    />
-                  )}
+                  {items.length > 1 && <DragHandle {...handle(o.id)} />}
                   {canHover() && <Delete quest={quest} objective={o} />}
                 </View>
               </Revealed>
@@ -247,7 +197,6 @@ export function Trail({ quest, onDragging }: { quest: Quest; onDragging: (draggi
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', minHeight: 50 },
-  lifted: { zIndex: 1, backgroundColor: color.panelSolid, borderRadius: 4 },
   check: { alignSelf: 'stretch', minHeight: 50, paddingLeft: WIDTH + 6 },
   checkFill: { flexShrink: 1 },
   path: { position: 'absolute', left: 0, top: 0 },

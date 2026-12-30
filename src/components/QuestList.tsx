@@ -1,13 +1,17 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useQuests } from '@/quests/store';
 import { Quest, QuestKind } from '@/quests/types';
 import { color, font } from '@/theme';
 
+import { DragHandle } from './DragHandle';
 import { Glyph, Lantern, TabIcon } from './Icons';
 import { InlineEdit } from './InlineEdit';
+import { canHover, Reveal, Revealed } from './Reveal';
 import { Button } from './ui';
 import { useKeepInView } from './useKeepInView';
+import { useReorder } from './useReorder';
 
 const tabs: { tab: QuestKind; label: string }[] = [
   { tab: 'main', label: 'Main quests' },
@@ -41,11 +45,13 @@ export function Tabs() {
   );
 }
 
-function Row({ quest, on, onOpen }: { quest: Quest; on: boolean; onOpen: (quest: Quest) => void }) {
+type RowProps = { quest: Quest; on: boolean; place: number; onOpen: (quest: Quest) => void };
+
+function Row({ quest, on, place, onOpen }: RowProps) {
   const { trackedId } = useQuests();
   const completed = !!quest.completedAt;
   const total = quest.objectives.length;
-  const ref = useKeepInView(on, `${quest.kind}${completed}`);
+  const ref = useKeepInView(on, `${quest.kind}${completed}${place}`);
   const second = on ? color.inkMuted : completed ? color.faded : color.muted;
   return (
     <Pressable
@@ -53,7 +59,7 @@ function Row({ quest, on, onOpen }: { quest: Quest; on: boolean; onOpen: (quest:
       role="button"
       aria-current={on ? 'true' : undefined}
       onPress={() => onOpen(quest)}
-      style={({ pressed }) => [styles.row, on && styles.rowOn, pressed && { opacity: 0.75 }]}>
+      style={({ pressed }) => [styles.row, on && styles.rowOn, styles.fill, pressed && { opacity: 0.75 }]}>
       <View style={styles.name}>
         <Text
           style={[
@@ -91,14 +97,51 @@ function Row({ quest, on, onOpen }: { quest: Quest; on: boolean; onOpen: (quest:
 
 export function QuestList({ highlight, onOpen }: { highlight: boolean; onOpen: (quest: Quest) => void }) {
   const store = useQuests();
-  const { visible, selected, tab, quests, hideCompleted, completedCount, dispatch, editing, edit } = store;
-  const row = (quest: Quest) => (
-    <Row key={quest.id} quest={quest} on={highlight && quest.id === selected?.id} onOpen={onOpen} />
+  const {
+    visible,
+    selected,
+    tab,
+    quests,
+    hideCompleted,
+    completedCount,
+    dispatch,
+    editing,
+    edit,
+    movable,
+    placeQuest,
+  } = store;
+  const [dragging, setDragging] = useState(false);
+  const { row, handle } = useReorder(
+    movable.map((q) => q.id),
+    { gap: GAP, onPlace: placeQuest, onDragging: setDragging },
   );
+  const line = (quest: Quest, i: number) => {
+    const on = highlight && quest.id === selected?.id;
+    const content = <Row quest={quest} on={on} place={i} onOpen={onOpen} />;
+    const canMove = movable.length > 1 && movable.includes(quest);
+    if (!canMove) return <View key={quest.id}>{content}</View>;
+    return (
+      <Reveal key={quest.id} {...row(quest.id)} style={[styles.line, row(quest.id).style]}>
+        {content}
+        <Revealed style={canHover() && styles.gutter}>
+          <DragHandle
+            {...handle(quest.id)}
+            tint={on && canHover() ? color.inkMuted : undefined}
+            style={canHover() && styles.slim}
+          />
+        </Revealed>
+      </Reveal>
+    );
+  };
   const open = visible.filter((q) => !q.completedAt);
 
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={styles.list}
+      keyboardShouldPersistTaps="handled"
+      // On web the handle scrolls the list itself.
+      scrollEnabled={!dragging || Platform.OS === 'web'}>
       {editing?.at === 'newQuest' ? (
         <InlineEdit
           label={`New ${tab} quest`}
@@ -124,7 +167,7 @@ export function QuestList({ highlight, onOpen }: { highlight: boolean; onOpen: (
       )}
 
       {open.length === 0 && <Text style={styles.empty}>{empty[tab]}</Text>}
-      {open.map(row)}
+      {open.map(line)}
 
       {completedCount > 0 && (
         <Pressable
@@ -138,7 +181,7 @@ export function QuestList({ highlight, onOpen }: { highlight: boolean; onOpen: (
           <View style={styles.rule} />
         </Pressable>
       )}
-      {visible.filter((q) => q.completedAt).map(row)}
+      {visible.filter((q) => q.completedAt).map(line)}
 
       {quests.some((q) => q.sample) && (
         <Button
@@ -151,6 +194,8 @@ export function QuestList({ highlight, onOpen }: { highlight: boolean; onOpen: (
     </ScrollView>
   );
 }
+
+const GAP = 2;
 
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: color.line },
@@ -166,7 +211,12 @@ const styles = StyleSheet.create({
   },
   tabOn: { borderBottomColor: color.text },
   tabText: { fontFamily: font.bold, fontSize: 17, color: color.muted },
-  list: { padding: 10, gap: 2 },
+  list: { padding: 10, gap: GAP },
+  line: { flexDirection: 'row', alignItems: 'center' },
+  fill: { flex: 1 },
+  // The margin beside the title is free, so the handle needs no space of its own.
+  gutter: { position: 'absolute', left: -6, top: 0, bottom: 0, justifyContent: 'center' },
+  slim: { width: 20 },
   new: { alignSelf: 'flex-start', marginLeft: 4, marginBottom: 2 },
   newField: { fontFamily: font.title, fontSize: 22, marginBottom: 2 },
   row: {

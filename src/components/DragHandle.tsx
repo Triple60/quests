@@ -1,5 +1,5 @@
 import { ComponentRef, useMemo, useRef } from 'react';
-import { PanResponder, Platform, View, ViewStyle } from 'react-native';
+import { PanResponder, Platform, StyleProp, View, ViewStyle } from 'react-native';
 
 import { color } from '@/theme';
 
@@ -10,6 +10,8 @@ type Props = {
   /** Distance moved so far, including any scrolling along the way. */
   onMove: (dy: number) => void;
   onEnd: () => void;
+  tint?: string;
+  style?: StyleProp<ViewStyle>;
 };
 
 const EDGE = 48;
@@ -31,7 +33,7 @@ function scroller(node: HTMLElement | null) {
   return null;
 }
 
-/** Drag by mouse or finger. The arrows beside it do the same job from the keyboard. */
+/** Drag by mouse or finger. The keyboard has its own way of doing the same. */
 export function DragHandle(props: Props) {
   const latest = useRef(props);
   latest.current = props;
@@ -92,8 +94,8 @@ export function DragHandle(props: Props) {
       aria-hidden
       {...web}
       {...pan.panHandlers}
-      style={[{ width: 36, height: 44, alignItems: 'center', justifyContent: 'center' }, webStyle]}>
-      <Glyph name="grip" color={color.muted} />
+      style={[{ width: 36, height: 44, alignItems: 'center', justifyContent: 'center' }, webStyle, props.style]}>
+      <Glyph name="grip" color={props.tint ?? color.muted} />
     </View>
   );
 }

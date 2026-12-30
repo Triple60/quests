@@ -13,7 +13,7 @@ export type Shortcut = {
   /** Works, but is only listed in Settings. */
   quiet?: boolean;
   /** Returns the action for a pressed key, or nothing if it isn't ours. */
-  on?: (key: string) => (() => void) | undefined;
+  on?: (key: string, shift: boolean) => (() => void) | undefined;
 };
 
 export const is = (wanted: string, run: () => void) => (key: string) =>
@@ -42,6 +42,7 @@ export const allShortcuts: { group: string; items: { keys: string[]; label: stri
       { keys: ['D'], label: 'Edit the description' },
       { keys: ['J'], label: 'Add to the log' },
       { keys: ['T'], label: 'Track or stop tracking' },
+      { keys: ['Shift', '↑', '↓'], label: 'Move up or down the list' },
       { keys: ['M'], label: 'Move between main and side' },
       { keys: ['C'], label: 'Complete or reopen' },
       { keys: ['Del'], label: 'Abandon' },
@@ -134,10 +135,23 @@ export function useLogShortcuts(): Shortcut[] {
     list.push({
       keys: ['↑', '↓'],
       label: 'Select',
-      on: (key) => {
-        const step = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
+      on: (key, shift) => {
+        const step = shift ? 0 : key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
         const target = step && visible[visible.findIndex((q) => q.id === quest?.id) + step];
         return target ? () => select(target) : undefined;
+      },
+    });
+  }
+  const place = store.movable.findIndex((q) => q.id === quest?.id);
+  if (quest && place >= 0) {
+    list.push({
+      quiet: true,
+      keys: ['Shift', '↑', '↓'],
+      label: 'Reorder',
+      on: (key, shift) => {
+        const to = place + (key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0);
+        const possible = shift && to !== place && to >= 0 && to < store.movable.length;
+        return possible ? () => store.placeQuest(quest.id, to) : undefined;
       },
     });
   }
@@ -186,7 +200,16 @@ export function useLogShortcuts(): Shortcut[] {
       { quiet: true, keys: ['D'], label: 'Description', on: is('d', () => edit({ at: 'description' })) },
       { quiet: true, keys: ['J'], label: 'Log', on: is('j', () => edit({ at: 'newComment' })) },
       { quiet: true, keys: ['M'], label: 'Move', on: is('m', () => store.move(quest)) },
-      { quiet: true, keys: ['Del'], label: 'Abandon', on: is('delete', () => edit({ at: 'abandon' })) },
+      {
+        quiet: true,
+        keys: ['Del'],
+        label: 'Abandon',
+        on: is('delete', () => {
+          // A quest that was just clicked would otherwise take the Enter that confirms this.
+          (document.activeElement as HTMLElement | null)?.blur();
+          edit({ at: 'abandon' });
+        }),
+      },
     );
   }
   if (store.completedCount) {
@@ -236,7 +259,7 @@ export function ShortcutBar({ shortcuts }: { shortcuts: Shortcut[] }) {
       // Leave Enter to a focused button.
       if (e.key === 'Enter' && el.closest('button, [role]')) return;
       for (const shortcut of latest.current) {
-        const run = shortcut.on?.(e.key);
+        const run = shortcut.on?.(e.key, e.shiftKey);
         if (run) {
           e.preventDefault();
           run();

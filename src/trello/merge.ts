@@ -36,6 +36,14 @@ export function mergeList<T extends Item>(
   mine: T[],
   theirs: T[],
   mergeItem: (base: T | undefined, mine: T, theirs: T) => T,
+  /** The part of a list whose order the user can see, if that isn't all of it. */
+  orders: (list: T[], other: T[]) => string = (list, other) => {
+    const both = new Set(other.map((x) => x.id));
+    return list
+      .map((x) => x.id)
+      .filter((id) => both.has(id))
+      .join();
+  },
 ): T[] {
   const find = (list: T[]) => new Map(list.map((x) => [x.id, x]));
   const [b, m, t] = [find(base), find(mine), find(theirs)];
@@ -46,12 +54,7 @@ export function mergeList<T extends Item>(
     else if (!b.has(id)) kept.set(id, (mineItem ?? theirItem)!);
   }
 
-  const shared = (list: T[]) =>
-    list
-      .map((x) => x.id)
-      .filter((id) => b.has(id) && m.has(id))
-      .join();
-  const reordered = shared(mine) !== shared(base);
+  const reordered = orders(mine, base) !== orders(base, mine);
   const [lead, other] = reordered ? [mine, theirs] : [theirs, mine];
   const order = lead.map((x) => x.id).filter((id) => kept.has(id));
   other.forEach((x, i) => {
@@ -89,18 +92,27 @@ function mergeQuest(base: DocQuest | undefined, mine: DocQuest, theirs: DocQuest
   };
 }
 
+/** The order within main and within side quests, leaving out abandoned ones and any that changed sides. */
+const questOrder = (list: DocQuest[], other: DocQuest[] = list) => {
+  const place = (q: DocQuest | undefined) => q && !q.abandoned && q.kind;
+  const there = new Map(other.map((q) => [q.id, place(q)]));
+  const ids = (kind: string) => list.filter((q) => place(q) === kind && there.get(q.id) === kind).map((q) => q.id);
+  return JSON.stringify([ids('main'), ids('side')]);
+};
+
 export function merge(base: Doc, mine: Doc, theirs: Doc): Doc {
-  const quests = mergeList(base.quests, mine.quests, theirs.quests, mergeQuest);
+  const quests = mergeList(base.quests, mine.quests, theirs.quests, mergeQuest, questOrder);
   const trackedId = pick(base.trackedId, mine.trackedId, theirs.trackedId);
   const trackable = quests.some((q) => q.id === trackedId && !q.abandoned && !q.completedAt);
   return { quests, trackedId: trackable ? trackedId : null };
 }
 
-/** Whether two versions mean the same to Trello. Quest order is Trello's to decide. */
+/** Whether two versions mean the same to Trello. */
 export function sameDoc(a: Doc, b: Doc) {
   const text = (doc: Doc) =>
     JSON.stringify([
       doc.trackedId,
+      questOrder(doc.quests),
       ...doc.quests
         .map((q) => [
           q.id,

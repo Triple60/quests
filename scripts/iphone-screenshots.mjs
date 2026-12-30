@@ -15,13 +15,21 @@ console.log('Using', phone.name);
 mkdirSync('shots', { recursive: true });
 simctl('boot', phone.udid);
 simctl('bootstatus', phone.udid, '-b');
+// Links would otherwise stop at "Open in Quests?".
+simctl('spawn', phone.udid, 'defaults', 'write', 'com.apple.launchservices.schemeapproval',
+  'com.apple.CoreSimulator.CoreSimulatorBridge-->quests', '-string', id);
+simctl('shutdown', phone.udid);
+simctl('boot', phone.udid);
+simctl('bootstatus', phone.udid, '-b');
 simctl('install', phone.udid, app);
 
 const shoot = (name) => {
   simctl('io', phone.udid, 'screenshot', `shots/${name}.png`);
   // A small copy in the log, for anyone who can't download the full one.
   execFileSync('sips', ['-Z', '1100', '-s', 'format', 'jpeg', '-s', 'formatOptions', '55', `shots/${name}.png`, '--out', `/tmp/${name}.jpg`]);
-  console.log(`IMAGE ${name} ${readFileSync(`/tmp/${name}.jpg`).toString('base64')}`);
+  const text = readFileSync(`/tmp/${name}.jpg`).toString('base64');
+  // In pieces, because very long lines get dropped.
+  for (let i = 0; i < text.length; i += 8000) console.log(`IMAGE ${name} ${text.slice(i, i + 8000)}`);
 };
 const open = (url) => simctl('openurl', phone.udid, url);
 

@@ -29,6 +29,9 @@ type Store = QuestState & {
   /** Quests in the open tab: tracked first, then open, then completed. */
   visible: Quest[];
   completedCount: number;
+  /** The quests in the open tab whose order is up to the user: open, and not tracked. */
+  movable: Quest[];
+  placeQuest: (id: string, index: number) => void;
   /** Every region in use, most used first. */
   regions: string[];
   selected: Quest | undefined;
@@ -114,6 +117,10 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
   }, [notice]);
 
   const selectedId = selectedIds[tab];
+  const movable = useMemo(
+    () => state.quests.filter((q) => q.kind === tab && !q.completedAt && q.id !== state.trackedId),
+    [state, tab],
+  );
   const { visible, completedCount } = useMemo(() => {
     const inTab = state.quests.filter((q) => q.kind === tab);
     const tracked = (q: Quest) => Number(q.id === state.trackedId);
@@ -152,6 +159,12 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
     },
     visible,
     completedCount,
+    movable,
+    placeQuest: (id, index) => {
+      const order = movable.map((q) => q.id).filter((other) => other !== id);
+      order.splice(index, 0, id);
+      dispatch({ type: 'arrange', order });
+    },
     regions,
     selected,
     select: (quest) => {

@@ -256,33 +256,36 @@ async function doubtMissing(api: Api, meta: Meta, cards: Card[], quests: DocQues
   }
 }
 
-/** Positions that sort `items` as given while moving as few of them as possible. */
-export function newPositions(items: { id: string; pos: number }[]): Map<string, number> {
+/** Positions that sort `items` as given while moving as few of them as possible. One without a position always moves. */
+export function newPositions(items: { id: string; pos: number | null }[]): Map<string, number> {
   // Longest run already in the right order stays put.
   const best: number[] = [];
   const previous: number[] = [];
-  items.forEach((item, i) => {
-    best[i] = 1;
+  items.forEach(({ pos }, i) => {
+    best[i] = pos === null ? 0 : 1;
     previous[i] = -1;
+    if (pos === null) return;
     for (let j = 0; j < i; j++) {
-      if (items[j].pos < item.pos && best[j] + 1 > best[i]) {
+      const before = items[j].pos;
+      if (before !== null && before < pos && best[j] + 1 > best[i]) {
         best[i] = best[j] + 1;
         previous[i] = j;
       }
     }
   });
   const stay = new Set<number>();
-  for (let i = best.indexOf(Math.max(...best)); i >= 0; i = previous[i]) stay.add(i);
+  const longest = Math.max(0, ...best);
+  for (let i = longest ? best.indexOf(longest) : -1; i >= 0; i = previous[i]) stay.add(i);
 
   const moved = new Map<string, number>();
   let last = 0;
   items.forEach((item, i) => {
     if (stay.has(i)) {
-      last = item.pos;
+      last = item.pos!;
       return;
     }
     const nextStay = items.findIndex((_, j) => j > i && stay.has(j));
-    last = nextStay < 0 ? last + 65536 : (last + items[nextStay].pos) / 2;
+    last = nextStay < 0 ? last + 65536 : (last + items[nextStay].pos!) / 2;
     moved.set(item.id, last);
   });
   return moved;
@@ -307,6 +310,7 @@ async function push(api: Api, meta: Meta, remote: Remote, goal: Doc, save: () =>
     await save();
   };
 
+  const placed = new Map(remote.cards);
   for (const quest of goal.quests) {
     const before = remote.doc.quests.find((q) => q.id === quest.id);
     let card = remote.cards.get(quest.id);
@@ -321,6 +325,7 @@ async function push(api: Api, meta: Meta, remote: Remote, goal: Doc, save: () =>
           dueComplete: !!quest.completedAt,
         });
         card.checklists = [];
+        placed.set(quest.id, card);
         await link(quest.id, card.id);
       }
       await pushObjectives(card, quest, before);
@@ -337,6 +342,15 @@ async function push(api: Api, meta: Meta, remote: Remote, goal: Doc, save: () =>
       };
       if (Object.values(changes).some((v) => v !== undefined)) await api.put(`/cards/${card.id}`, changes);
     });
+  }
+
+  for (const kind of ['main', 'side'] as const) {
+    const inOrder = goal.quests.flatMap((quest) => {
+      const card = placed.get(quest.id);
+      if (!card || quest.kind !== kind || quest.abandoned) return [];
+      return [{ id: card.id, pos: card.idList === meta.lists[kind] ? card.pos : null }];
+    });
+    for (const [id, pos] of newPositions(inOrder)) await attempt(() => api.put(`/cards/${id}`, { pos }));
   }
 
   for (const [id, card] of remote.cards) {
