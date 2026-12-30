@@ -29,6 +29,7 @@ jobs:
           ls -d /Applications/Xcode*.app
           sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)"
           xcodebuild -version
+          xcrun simctl list runtimes
       - run: npx expo prebuild -p ios
       - name: Build
         run: |

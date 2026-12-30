@@ -23,7 +23,7 @@ const open = (url) => simctl('openurl', phone.udid, url);
 simctl('launch', phone.udid, id);
 wait(15);
 shoot('1-log');
-open('quests://quest?id=trip');
+open('quests://quest?id=sample-trip');
 wait(5);
 shoot('2-quest');
 open('quests://settings?view=trello');
