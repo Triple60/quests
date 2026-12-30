@@ -43,3 +43,6 @@ yarn-error.*
 # credentials and local settings
 .env
 .env.*
+
+# written only while the website is built
+/app.config.js
