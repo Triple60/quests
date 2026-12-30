@@ -54,6 +54,8 @@ type Trello = {
   /** It has been failing for minutes even though the device is online. */
   stuck: boolean;
   health: Health;
+  /** What Trello said when it wouldn't create the board. */
+  reason: string;
   lastSynced: Date | null;
   boardUrl: string | null;
   connect: (workspace: string) => void;
@@ -113,6 +115,7 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
     failingSince.current = failing ? (failingSince.current ?? Date.now()) : null;
     setStuck(failing && navigator.onLine && Date.now() - failingSince.current! >= PATIENCE);
   }, []);
+  const [reason, setReason] = useState('');
   const [lastSynced, setLastSynced] = useState<Date | null>(null);
   const [boardUrl, setBoardUrl] = useState<string | null>(null);
   const base = useRef<Doc | null>(null);
@@ -185,8 +188,10 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
         forgetLogin('trello');
         setConnected(false);
         setStatus('signedOut');
-      } else if (error instanceof BoardNeeded) setStatus('boardless');
-      else if (error instanceof BoardLost) setStatus('lost');
+      } else if (error instanceof BoardNeeded) {
+        setReason(error.message);
+        setStatus('boardless');
+      } else if (error instanceof BoardLost) setStatus('lost');
       else if (error instanceof Unreachable) setStatus('offline');
       else {
         console.warn('Trello sync failed', error);
@@ -243,6 +248,7 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
           : connected
             ? 'good'
             : 'off',
+    reason,
     lastSynced,
     boardUrl,
     connect: (workspace) => void connect(workspace),

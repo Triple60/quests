@@ -64,6 +64,14 @@ const madeAt = (id: string) => new Date(parseInt(id.slice(0, 8), 16) * 1000).toI
 const named = (list: Named[], name: string) =>
   list.find((x) => !x.closed && x.name.trim().toLowerCase() === name.toLowerCase());
 
+/** Trello sometimes answers with a web page. */
+const plain = (answer: string) =>
+  answer
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200) || 'No reason given';
+
 /** Finds the quest board, or makes one. */
 export async function setUp(api: Api, workspace: string | null): Promise<Meta> {
   const boards = await api.get<(Named & { desc: string; url: string })[]>('/members/me/boards', {
@@ -85,7 +93,7 @@ export async function setUp(api: Api, workspace: string | null): Promise<Meta> {
       if (!(error instanceof Refused)) throw error;
       // The user may have been asked to make it themselves.
       board = named(boards, 'Quests') as { id: string; url: string } | undefined;
-      if (!board) throw new BoardNeeded(error.message);
+      if (!board) throw new BoardNeeded(`${plain(error.message)} (${error.status})`);
     }
   }
   return {

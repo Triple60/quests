@@ -111,6 +111,7 @@ export function TrelloSettings() {
       <Text role="status" style={styles.body}>
         {message}
       </Text>
+      {status === 'boardless' && <Text style={styles.quiet}>Trello’s answer: {trello.reason}</Text>}
       <View style={styles.actions}>
         {status === 'lost' ? (
           <Button label="Start a new board" onPress={trello.startOver} />
