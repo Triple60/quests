@@ -183,5 +183,5 @@ const styles = StyleSheet.create({
   group: { flexGrow: 1, flexBasis: 300, gap: 10 },
   groupName: { fontFamily: font.bold, fontSize: 18, color: color.muted },
   shortcut: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  keys: { width: 62, flexDirection: 'row' },
+  keys: { width: 104, flexDirection: 'row' },
 });
