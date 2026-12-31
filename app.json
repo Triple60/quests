@@ -13,6 +13,14 @@
       "bundleIdentifier": "com.triple60.quests",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "fetch"
+        ],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.triple60.quests.refresh"
+        ]
       }
     },
     "web": {

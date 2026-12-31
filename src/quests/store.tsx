@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { takeOver } from '@/trello/closed';
 import { isReserved } from '@/trello/labels';
 
 import { Action, reducer } from './reducer';
@@ -77,7 +78,8 @@ export function QuestProvider({ children }: { children: React.ReactNode }) {
   const lastSaved = useRef<QuestState | null>(null);
 
   useEffect(() => {
-    load()
+    takeOver()
+      .then(load)
       .then((saved) => {
         if (saved) {
           lastSaved.current = saved;

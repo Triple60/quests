@@ -29,9 +29,26 @@ jobs:
           ls -d /Applications/Xcode*.app
           xcodebuild -version
           xcrun simctl list runtimes
-      - run: npx expo prebuild -p ios
+      # Changing only the check itself doesn't need a new build.
+      - id: key
+        run: echo "tree=$(git ls-files -s | grep -vE 'scripts/iphone-screenshots|\.github/|README' | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/cache/restore@v4
+        with:
+          path: Quests.app
+          key: app-${{ steps.key.outputs.tree }}
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: npx expo prebuild -p ios
       - name: Build
-        run: bash scripts/iphone-build.sh
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          bash scripts/iphone-build.sh
+          cp -R build/Build/Products/Release-iphonesimulator/Quests.app Quests.app
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: Quests.app
+          key: app-${{ steps.key.outputs.tree }}
       - name: Screenshots
         run: node scripts/iphone-screenshots.mjs
       - uses: actions/upload-artifact@v4

@@ -469,11 +469,20 @@ async function push(api: Api, meta: Meta, remote: Remote, goal: Doc, save: () =>
 /**
  * One full round: read Trello, combine it with what is here, write back the difference.
  * `meta` is updated as it goes, and only calls the round complete if every change was accepted.
+ * `keep` stores the result here. It goes first: a round that is on record but whose result got lost would look like
+ * the user had undone all of it.
  */
-export async function sync(api: Api, meta: Meta, mine: Doc, save: () => Promise<void>) {
+export async function sync(
+  api: Api,
+  meta: Meta,
+  mine: Doc,
+  save: () => Promise<void>,
+  keep: (doc: Doc) => Promise<void>,
+) {
   const remote = await pull(api, meta);
   const goal: Doc = structuredCopy(merge(meta.base, mine, remote.doc));
   const refused = await push(api, meta, remote, goal, save);
+  await keep(goal);
   if (!refused) meta.base = structuredCopy(goal);
   for (const [id, time] of Object.entries(meta.fresh)) if (Date.now() - time > FRESH) delete meta.fresh[id];
   await save();
