@@ -35,6 +35,7 @@ Quests are saved on the device, and on a private Trello board once connected in 
 - `src/trello/auth.ts` – login. The token stays in the browser.
 - `src/trello/sync.ts` – reads the board and writes back differences
 - `src/trello/merge.ts` – combines changes from both sides
+- `src/trello/closed.ts` and `modules/background-refresh` – sync on iPhone while the app is closed
 
 Logging in uses OAuth 2.0 as a public client. The client ID in `src/trello/config.ts` isn't a secret.
 Trello only returns to callback URLs registered under OAuth 2.0 at https://trello.com/apps/admin.

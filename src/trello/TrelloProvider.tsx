@@ -1,7 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { load } from '@/quests/storage';
+import { reducer } from '@/quests/reducer';
+import { load, save as saveQuests } from '@/quests/storage';
 import { useQuests } from '@/quests/store';
 import { newId, QuestState } from '@/quests/types';
 
@@ -16,9 +16,11 @@ import {
   wasSignedOut,
   workspaceId,
 } from './auth';
+import { refreshWith } from './background';
 import { available, inTurn, online, watch } from './device';
 import { Doc, sameDoc, toDoc } from './merge';
-import { BoardLost, BoardNeeded, Meta, setUp, sync } from './sync';
+import { forgetMeta, loadMeta, saveMeta, shareable } from './meta';
+import { BoardLost, BoardNeeded, setUp, sync } from './sync';
 
 type Status =
   | 'off'
@@ -65,7 +67,6 @@ type Trello = {
   startOver: () => void;
 };
 
-const META = 'quests/trello';
 const SETTLE = 1_200;
 const EVERY = 60_000;
 /** Lets another tab's changes arrive here before we build on them. */
@@ -75,16 +76,6 @@ const PATIENCE = 3 * 60_000;
 const tabId = newId();
 
 const Context = createContext<Trello | null>(null);
-
-async function loadMeta(): Promise<Meta | null> {
-  const raw = await AsyncStorage.getItem(META);
-  try {
-    const meta = raw && JSON.parse(raw);
-    return meta?.version === 1 ? meta : null;
-  } catch {
-    return null;
-  }
-}
 
 export function TrelloProvider({ children }: { children: ReactNode }) {
   const quests = useQuests();
@@ -157,20 +148,14 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
           if (loginId() !== login) throw new Stopped();
           current.writer = tabId;
           current.writtenAt = Date.now();
-          await AsyncStorage.setItem(META, JSON.stringify(current));
+          await saveMeta(current);
         };
         await save();
 
-        const here = (otherTab && (await load())) || latest.current;
-        const real = here.quests.filter((q) => !q.sample);
-        const mine = toDoc({
-          ...here,
-          quests: real,
-          abandoned: here.abandoned?.filter((q) => !q.sample),
-          // Tracking a sample says nothing about what is tracked on the board.
-          trackedId: real.some((q) => q.id === here.trackedId) ? here.trackedId : null,
-        });
-        const { doc, refused } = await sync(api, current, mine, save);
+        const mine = shareable((otherTab && (await load())) || latest.current);
+        const { doc, refused } = await sync(api, current, mine, save, (after) =>
+          saveQuests(reducer(latest.current, { type: 'synced', before: mine, after })),
+        );
         base.current = current.base;
         dispatch({ type: 'synced', before: mine, after: doc });
         setBoardUrl(current.boardUrl);
@@ -207,6 +192,7 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
     void run();
     return watch(() => void run(), EVERY);
   }, [ready, run]);
+  useEffect(() => (ready ? refreshWith(run) : undefined), [ready, run]);
 
   // Shortly after a change here.
   useEffect(() => {
@@ -244,7 +230,7 @@ export function TrelloProvider({ children }: { children: ReactNode }) {
     },
     syncNow: () => void run(),
     startOver: async () => {
-      await AsyncStorage.removeItem(META);
+      await forgetMeta();
       base.current = null;
       void run();
     },
